@@ -7,13 +7,7 @@
       "schedule": "0 6 * * *"
     }
   ],
-  "redirects": [
-    {
-      "source": "/espace-syndics",
-      "destination": "https://laruiccim-droid.github.io/emargement/syndic.html",
-      "permanent": false
-    }
-  ],
+  "redirects": [],
   "headers": [
     {
       "source": "/(.*)",
