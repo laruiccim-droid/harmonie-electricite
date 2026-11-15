@@ -153,7 +153,7 @@ footer{border-top:1px solid var(--border-hairline);padding:48px 0 36px;backgroun
 
 <!-- ESPACE SYNDICS (application sécurisée, affichée dans le site) -->
 <main class="espace-syndics">
-  <iframe src="https://laruiccim-droid.github.io/emargement/syndic.html" title="Espace syndics — connexion sécurisée"
+  <iframe src="about:blank" data-src="https://laruiccim-droid.github.io/emargement/syndic.html" title="Espace syndics — connexion sécurisée"
     allow="clipboard-write" referrerpolicy="strict-origin"></iframe>
 </main>
 
@@ -214,6 +214,8 @@ burger.addEventListener('click', () => {
 // Le cadre occupe toute la hauteur visible sous le menu du site.
 (function(){
   var f=document.querySelector('.espace-syndics iframe'), h=document.querySelector('header');
+  // Toujours la dernière version de l'espace syndic (le cadre ne garde pas d'ancienne copie).
+  f.src='https://laruiccim-droid.github.io/emargement/syndic.html?v='+Date.now();
   function ajuster(){ f.style.height=Math.max(560, window.innerHeight-(h?h.offsetHeight:0))+'px'; }
   window.addEventListener('resize', ajuster); window.addEventListener('load', ajuster); ajuster();
 })();
