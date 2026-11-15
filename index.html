@@ -746,7 +746,7 @@ footer{padding:0;border-top:1px solid var(--he-hairline);}
     <li><a href="#contact">Contact</a></li>
   </ul>
   <div class="nav-cta-group">
-    <button class="btn-client" onclick="showPage('espace-client')">Espace client</button>
+    <button class="btn-client" onclick="location.href='/espace-syndics'">Espace syndics</button>
     <button class="btn-client" onclick="showPage('boutique')">Boutique</button>
     <a href="#contact"><button class="btn-primary">Demander un devis</button></a>
   </div>
@@ -768,7 +768,7 @@ footer{padding:0;border-top:1px solid var(--he-hairline);}
     <li><a href="#contact" onclick="closeMobileNav()">Contact</a></li>
   </ul>
   <div class="mobile-nav-cta">
-    <button class="btn-client" onclick="showPage('espace-client');closeMobileNav()">Espace client</button>
+    <button class="btn-client" onclick="location.href='/espace-syndics';closeMobileNav()">Espace syndics</button>
     <button class="btn-client" onclick="showPage('boutique');closeMobileNav()">Boutique</button>
     <a href="#contact" onclick="closeMobileNav()"><button class="btn-primary">Demander un devis</button></a>
   </div>
@@ -1671,7 +1671,7 @@ footer{padding:0;border-top:1px solid var(--he-hairline);}
       <a href="#coproprietes">Copropriétés</a>
       <a href="#apropos">À propos</a>
       <a href="#" onclick="showPage('boutique')">Boutique</a>
-      <a href="#" onclick="showPage('espace-client')">Espace client</a>
+      <a href="#" onclick="location.href='/espace-syndics'">Espace syndics</a>
       <a href="#contact">Contact</a>
     </div>
     <div class="footer-col">
@@ -1691,7 +1691,7 @@ footer{padding:0;border-top:1px solid var(--he-hairline);}
 </footer>
 
 <script>
-// ── Espace client : connexion + tableau de bord ──
+// ── Espace syndics : connexion + tableau de bord ──
 const SUPA_URL = 'https://bqzebkobyfktemnwfwbt.supabase.co';
 const SB_HEADERS = {
   'apikey': 'sb_publishable_vh62KxFcG1NuLcnya6WpMg_oFRtY-2v',
