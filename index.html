@@ -2267,6 +2267,45 @@ function _agendaCacheRead(tMin) {
 function _agendaCacheWrite(tMin, events) {
   try { localStorage.setItem(_agendaCacheKey(tMin), JSON.stringify(events)); } catch(e) {}
 }
+// ---------- Espace syndic : envoi du planning (interventions « planifiées ») ----------
+// Les rendez-vous des 7 derniers jours et des 60 prochains sont envoyés au portail syndic (au plus toutes les 10 min).
+// Le portail ne garde que ceux d'un cabinet reconnu (e-mail du gestionnaire, nom du syndic…).
+// Il faut le code d'accès de l'app (le même que dans l'app d'émargement), demandé une seule fois.
+var _portailPlanningDernier = 0;
+async function portailPlanningSync(force) {
+  if (!force && Date.now() - _portailPlanningDernier < 10 * 60 * 1000) return;
+  if (!gcalToken || !navigator.onLine) return;
+  var cle = ''; try { cle = localStorage.getItem('he.cle-app') || ''; } catch(e) {}
+  if (!cle) {
+    var refus = 0; try { refus = parseInt(localStorage.getItem('he.cle-app-refus') || '0', 10); } catch(e) {}
+    if (!force && Date.now() - refus < 7 * 86400000) return;
+    cle = (prompt('Suivi des interventions dans l\'espace syndic : saisissez le code d\'accès de l\'app (le même que dans l\'app d\'émargement).\n\nLaissez vide pour plus tard.') || '').trim();
+    if (!cle) { try { localStorage.setItem('he.cle-app-refus', String(Date.now())); } catch(e) {} return; }
+  }
+  _portailPlanningDernier = Date.now();
+  try {
+    var debut = new Date(); debut.setDate(debut.getDate() - 7); debut.setHours(0, 0, 0, 0);
+    var fin = new Date(); fin.setDate(fin.getDate() + 60);
+    var r = await gcalFetch('/events?timeMin=' + encodeURIComponent(debut.toISOString()) + '&timeMax=' + encodeURIComponent(fin.toISOString()) + '&singleEvents=true&orderBy=startTime&maxResults=2500');
+    if (!r || !r.ok) return;
+    var items = ((await r.json()).items || []).map(function(e) {
+      return { id: e.id, status: e.status, summary: e.summary || '', location: e.location || '', description: (e.description || '').slice(0, 4000), start: e.start };
+    });
+    var rep = await fetch(SUPA_URL + '/rest/v1/rpc/ps_app_planning', {
+      method: 'POST',
+      headers: Object.assign({}, SB_HEADERS, { 'Content-Type': 'application/json', 'x-harmonie-cle': cle }),
+      body: JSON.stringify({ p_debut: debut.toISOString(), p_fin: fin.toISOString(), p_events: items })
+    });
+    var txt = rep.ok ? '' : await rep.text();
+    if (txt.indexOf('CODE_APP') >= 0) {
+      try { localStorage.removeItem('he.cle-app'); } catch(e) {}
+      showToast('Code d\'accès incorrect : planning non envoyé à l\'espace syndic');
+    } else {
+      try { localStorage.setItem('he.cle-app', cle); } catch(e) {}
+    }
+  } catch(e) {}
+}
+
 // Fingerprint : détecte tout changement (ajout, suppression, modification)
 function _agendaFingerprint(events) {
   return events.map(function(e) { return e.id + '|' + (e.updated || '') + '|' + (e.summary || ''); }).sort().join('§');
@@ -2564,7 +2603,7 @@ async function loadAgenda() {
         const data = await r.json();
         const freshEvents = data.items || [];
         // Mettre à jour les deux caches
-        _agendaCacheWrite(tMin, freshEvents);
+        _agendaCacheWrite(tMin, freshEvents); portailPlanningSync();
         if (typeof HE !== 'undefined' && freshEvents.length) {
           HE.putMany('agenda', freshEvents).catch(function(){});
           HE.meta('agenda_synced', Date.now()).catch(function(){});
@@ -2611,7 +2650,7 @@ async function loadAgenda() {
           if (!r || !r.ok) return;
           const data = await r.json();
           const freshEvents = data.items || [];
-          _agendaCacheWrite(tMin, freshEvents);
+          _agendaCacheWrite(tMin, freshEvents); portailPlanningSync();
           if (typeof HE !== 'undefined' && freshEvents.length) {
             HE.putMany('agenda', freshEvents).catch(function(){});
             HE.meta('agenda_synced', Date.now()).catch(function(){});
@@ -2636,7 +2675,7 @@ async function loadAgenda() {
           const data = await r.json();
           const freshEvents = data.items || [];
           if (freshEvents.length) {
-            _agendaCacheWrite(tMin, freshEvents);
+            _agendaCacheWrite(tMin, freshEvents); portailPlanningSync();
             if (typeof HE !== 'undefined') {
               HE.putMany('agenda', freshEvents).catch(function(){});
               HE.meta('agenda_synced', Date.now()).catch(function(){});
