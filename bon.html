@@ -1334,13 +1334,6 @@ window.addEventListener('load', async function() {
       }
     } catch(e) {}
   }
-  // Pour un devis créé depuis un bon, retenir l'eventId du bon pour y ajouter une note
-  if (DOC_TYPE === 'devis' && data && data.bonLie && !DOC_EVENT_ID) {
-    try {
-      const timerData = JSON.parse(localStorage.getItem('he_timer') || '{}');
-      if (timerData.eventId) window._bonEventId = timerData.eventId;
-    } catch(e) {}
-  }
 
   // Aussi conserver l'eventId dans sessionStorage pour les rechargements
   if (DOC_EVENT_ID) {
@@ -1488,6 +1481,12 @@ window.addEventListener('load', async function() {
     document.getElementById('f-reference').value = data.reference || '';
     // Mémoriser le bon d'intervention lié (devis créé depuis un bon via "devis à suivre")
     if (data.bonLie) DOC_BON_LIE = data.bonLie;
+    // Retenir l'eventId du bon pour y ajouter la note devis, et vider DOC_EVENT_ID
+    // pour que le devis ne crée/écrase pas l'événement du bon
+    if (data.bonLie && data.bonEventId) {
+      window._bonEventId = data.bonEventId;
+      DOC_EVENT_ID = ''; // le devis n'a pas son propre événement agenda
+    }
     // Afficher les liens détectés dans le motif
     updateMotifLinks();
     document.getElementById('f-date').value     = data.date || new Date().toLocaleDateString('fr-FR');
@@ -3291,7 +3290,8 @@ async function validerDoc() {
       description: doc.motif || '',
       motif: doc.motif || '',
       reference: doc.reference || '',
-      bonLie: doc.numero || ''
+      bonLie: doc.numero || '',
+      bonEventId: DOC_EVENT_ID || ''  // eventId du bon pour mise à jour agenda
     };
     sessionStorage.setItem('he_bon_data', JSON.stringify(devisData));
     // Afficher un bouton (window.open bloqué sur iOS dans setTimeout/confirm)
