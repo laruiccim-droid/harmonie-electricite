@@ -1217,15 +1217,45 @@ window.addEventListener('load', async function() {
       <div style="border-top:1px solid #2a2a2a;padding-top:10px;margin-top:10px;font-size:12px;color:#666;">
         ${(docToRender.lignes||[]).length} ligne(s) · HT: ${ht} € · TVA ${docToRender.tvaRate||20}%: ${(docToRender.totalTVA||0).toFixed(2)} €
       </div>
-      ${(docToRender.liens && docToRender.liens.length) ? `
-      <div style="border-top:1px solid #2a2a2a;padding-top:10px;margin-top:10px;">
+      <div id="doc-liens-section" style="border-top:1px solid #2a2a2a;padding-top:10px;margin-top:10px;display:${(docToRender.liens && docToRender.liens.length) ? 'block' : 'none'};">
         <div style="font-size:11px;font-weight:700;color:#b9943e;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">📎 Documents liés</div>
-        ${docToRender.liens.map(l => `<a href="${l.url}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:8px;padding:9px 11px;background:#1a1a1a;border:1px solid #2a2a2a;border-radius:9px;text-decoration:none;color:#f0f0f0;font-size:13px;font-weight:600;margin-bottom:6px;">
-          <span style="font-size:16px;">${l.icon||'📄'}</span>
-          <span style="flex:1;">${l.label}</span>
-          <span style="font-size:10px;color:#666;">↗</span>
-        </a>`).join('')}
-      </div>` : ''}`;
+        <div id="doc-liens-list">
+          ${(docToRender.liens||[]).map((l,i) => `<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;">
+            <a href="${l.url}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:8px;padding:9px 11px;background:#1a1a1a;border:1px solid #2a2a2a;border-radius:9px;text-decoration:none;color:#f0f0f0;font-size:13px;font-weight:600;flex:1;">
+              <span style="font-size:16px;">${l.icon||'📄'}</span>
+              <span style="flex:1;">${l.label}</span>
+              <span style="font-size:10px;color:#666;">↗</span>
+            </a>
+            <button onclick="supprimerLienDoc('${docToRender.id||docToRender.numero}',${i})" style="background:none;border:1px solid #3a2020;border-radius:8px;color:#666;font-size:16px;padding:6px 8px;cursor:pointer;" title="Supprimer">🗑</button>
+          </div>`).join('')}
+        </div>
+      </div>
+      <button id="btn-add-doc-toggle" onclick="afficherFormDoc('${docToRender.id||docToRender.numero}')" style="width:100%;margin-top:10px;padding:10px;border-radius:9px;border:1px dashed #b9943e;background:transparent;color:#b9943e;font-size:13px;font-weight:700;cursor:pointer;">📎 Ajouter un document</button>
+      <div id="add-doc-form" style="display:none;margin-top:8px;background:#1a1a1a;border:1px solid #2a2a2a;border-radius:11px;padding:12px;">
+        <div style="font-size:12px;font-weight:700;color:#b9943e;margin-bottom:10px;">Nouveau document lié</div>
+        <label style="font-size:12px;color:#888;display:block;margin-bottom:4px;">Libellé</label>
+        <input id="add-doc-label" type="text" placeholder="ex: Relevé des bornes, PV de réception…" style="width:100%;box-sizing:border-box;padding:9px 11px;border-radius:8px;border:1px solid #333;background:#111;color:#f0f0f0;font-size:13px;margin-bottom:10px;">
+        <div style="display:flex;gap:6px;margin-bottom:10px;">
+          <button id="add-doc-tab-url" onclick="switchDocTab('url')" style="flex:1;padding:7px;border-radius:7px;border:1px solid #b9943e;background:rgba(185,148,62,0.15);color:#b9943e;font-size:12px;font-weight:700;cursor:pointer;">🔗 URL</button>
+          <button id="add-doc-tab-file" onclick="switchDocTab('file')" style="flex:1;padding:7px;border-radius:7px;border:1px solid #333;background:transparent;color:#666;font-size:12px;font-weight:700;cursor:pointer;">📤 Fichier</button>
+        </div>
+        <div id="add-doc-url-panel">
+          <label style="font-size:12px;color:#888;display:block;margin-bottom:4px;">URL (Google Drive, iCloud…)</label>
+          <input id="add-doc-url" type="url" placeholder="https://drive.google.com/…" style="width:100%;box-sizing:border-box;padding:9px 11px;border-radius:8px;border:1px solid #333;background:#111;color:#f0f0f0;font-size:13px;">
+        </div>
+        <div id="add-doc-file-panel" style="display:none;">
+          <label style="font-size:12px;color:#888;display:block;margin-bottom:6px;">Fichier (PDF, photo…)</label>
+          <label style="display:flex;align-items:center;justify-content:center;gap:8px;padding:14px;border:2px dashed #333;border-radius:9px;cursor:pointer;color:#888;font-size:13px;">
+            <span>📎</span><span id="add-doc-file-name">Choisir un fichier</span>
+            <input id="add-doc-file" type="file" accept=".pdf,.jpg,.jpeg,.png,.heic" style="display:none;" onchange="document.getElementById('add-doc-file-name').textContent=this.files[0]?this.files[0].name:'Choisir un fichier'">
+          </label>
+          <div id="add-doc-upload-progress" style="display:none;margin-top:8px;font-size:12px;color:#888;text-align:center;">⏳ Upload en cours…</div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:12px;">
+          <button onclick="validerAjoutDoc('${docToRender.id||docToRender.numero}')" style="flex:1;padding:11px;border-radius:9px;border:none;background:#b9943e;color:#000;font-size:14px;font-weight:800;cursor:pointer;">✅ Enregistrer</button>
+          <button onclick="document.getElementById('add-doc-form').style.display='none'" style="padding:11px 14px;border-radius:9px;border:1px solid #333;background:transparent;color:#888;font-size:13px;cursor:pointer;">Annuler</button>
+        </div>
+      </div>`;
 
     document.getElementById('doc-subtitle').textContent = docToRender.numero + ' — ' + (docToRender.client||'');
     document.getElementById('doc-loading') && (document.getElementById('doc-loading').style.display = 'none');
@@ -4769,6 +4799,156 @@ function toast(msg) {
   if (!t) { console.log('[toast]', msg); return; } // mode PDF silencieux
   t.textContent = msg; t.classList.add('show');
   clearTimeout(toast._t); toast._t = setTimeout(function(){ t.classList.remove('show'); }, 2500);
+}
+
+// ── Documents liés (mode détail) ─────────────────────────────────
+let _docTabActif = 'url';
+
+function afficherFormDoc(docId) {
+  document.getElementById('add-doc-form').style.display = 'block';
+  document.getElementById('btn-add-doc-toggle').style.display = 'none';
+  document.getElementById('add-doc-label').value = '';
+  document.getElementById('add-doc-url').value = '';
+  document.getElementById('add-doc-file-name').textContent = 'Choisir un fichier';
+  switchDocTab('url');
+}
+
+function switchDocTab(tab) {
+  _docTabActif = tab;
+  const isUrl = tab === 'url';
+  document.getElementById('add-doc-url-panel').style.display  = isUrl ? 'block' : 'none';
+  document.getElementById('add-doc-file-panel').style.display = isUrl ? 'none' : 'block';
+  document.getElementById('add-doc-tab-url').style.cssText  = isUrl
+    ? 'flex:1;padding:7px;border-radius:7px;border:1px solid #b9943e;background:rgba(185,148,62,0.15);color:#b9943e;font-size:12px;font-weight:700;cursor:pointer;'
+    : 'flex:1;padding:7px;border-radius:7px;border:1px solid #333;background:transparent;color:#666;font-size:12px;font-weight:700;cursor:pointer;';
+  document.getElementById('add-doc-tab-file').style.cssText = !isUrl
+    ? 'flex:1;padding:7px;border-radius:7px;border:1px solid #b9943e;background:rgba(185,148,62,0.15);color:#b9943e;font-size:12px;font-weight:700;cursor:pointer;'
+    : 'flex:1;padding:7px;border-radius:7px;border:1px solid #333;background:transparent;color:#666;font-size:12px;font-weight:700;cursor:pointer;';
+}
+
+async function validerAjoutDoc(docId) {
+  const label = (document.getElementById('add-doc-label').value || '').trim();
+  if (!label) { toast('⚠️ Saisissez un libellé'); return; }
+
+  let url = '', icon = '📄';
+
+  if (_docTabActif === 'url') {
+    url = (document.getElementById('add-doc-url').value || '').trim();
+    if (!url) { toast('⚠️ Saisissez une URL'); return; }
+    if (url.includes('drive.google')) icon = '📁';
+    else if (url.includes('icloud')) icon = '☁️';
+    else if (url.includes('emargement')) icon = '📊';
+  } else {
+    const fileInput = document.getElementById('add-doc-file');
+    if (!fileInput.files.length) { toast('⚠️ Choisissez un fichier'); return; }
+    const file = fileInput.files[0];
+    const ext = file.name.split('.').pop().toLowerCase();
+    icon = (ext === 'pdf') ? '📄' : '🖼';
+    const prog = document.getElementById('add-doc-upload-progress');
+    prog.style.display = 'block';
+    try {
+      url = await _uploaderDocStorage(docId, file);
+    } catch(e) {
+      prog.style.display = 'none';
+      toast('❌ Upload échoué : ' + e.message);
+      return;
+    }
+    prog.style.display = 'none';
+  }
+
+  const nouveauLien = { label, url, icon };
+  try {
+    await _sauvegarderLienDoc(docId, nouveauLien, 'push');
+    // Mettre à jour l'UI
+    _rafraichirLiensUI(docId);
+    document.getElementById('add-doc-form').style.display = 'none';
+    document.getElementById('btn-add-doc-toggle').style.display = 'block';
+    toast('📎 Document ajouté ✓');
+  } catch(e) {
+    toast('❌ Erreur : ' + e.message);
+  }
+}
+
+async function supprimerLienDoc(docId, idx) {
+  if (!confirm('Supprimer ce document lié ?')) return;
+  try {
+    await _sauvegarderLienDoc(docId, idx, 'remove');
+    _rafraichirLiensUI(docId);
+    toast('🗑 Document supprimé');
+  } catch(e) { toast('❌ ' + e.message); }
+}
+
+async function _sauvegarderLienDoc(docId, data, action) {
+  // Relire le payload depuis Supabase pour éviter d'écraser des modifs concurrentes
+  const rGet = await fetch(SUPA_URL + '/rest/v1/devis?id=eq.' + encodeURIComponent(docId) + '&select=id,payload', {
+    headers: { 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + SUPA_KEY }
+  });
+  const rows = await rGet.json();
+  if (!rows.length) throw new Error('Document introuvable');
+  const payload = rows[0].payload;
+  let liens = payload.liens || [];
+  if (action === 'push') liens.push(data);
+  else if (action === 'remove') liens.splice(data, 1);
+  payload.liens = liens;
+  const rPost = await fetch(SUPA_URL + '/rest/v1/devis', {
+    method: 'POST',
+    headers: { 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + SUPA_KEY, 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({ id: docId, payload })
+  });
+  if (!rPost.ok && rPost.status !== 201) throw new Error('Sauvegarde échouée (HTTP ' + rPost.status + ')');
+  return payload.liens;
+}
+
+async function _uploaderDocStorage(docId, file) {
+  const ext = file.name.split('.').pop().toLowerCase();
+  const filename = encodeURIComponent(docId) + '/' + Date.now() + '.' + ext;
+  const r = await fetch(SUPA_URL + '/storage/v1/object/bon-documents/' + filename, {
+    method: 'POST',
+    headers: { 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + SUPA_KEY, 'Content-Type': file.type || 'application/octet-stream', 'x-upsert': 'true' },
+    body: file
+  });
+  if (!r.ok) {
+    const err = await r.json().catch(() => ({}));
+    // Bucket inexistant → essayer de le créer puis réessayer
+    if (r.status === 400 || err.error === 'Bucket not found') {
+      await fetch(SUPA_URL + '/storage/v1/bucket', {
+        method: 'POST',
+        headers: { 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + SUPA_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: 'bon-documents', name: 'bon-documents', public: true })
+      });
+      const r2 = await fetch(SUPA_URL + '/storage/v1/object/bon-documents/' + filename, {
+        method: 'POST',
+        headers: { 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + SUPA_KEY, 'Content-Type': file.type || 'application/octet-stream', 'x-upsert': 'true' },
+        body: file
+      });
+      if (!r2.ok) throw new Error('Upload impossible (HTTP ' + r2.status + ')');
+    } else {
+      throw new Error(err.message || 'HTTP ' + r.status);
+    }
+  }
+  return SUPA_URL + '/storage/v1/object/public/bon-documents/' + filename;
+}
+
+async function _rafraichirLiensUI(docId) {
+  try {
+    const r = await fetch(SUPA_URL + '/rest/v1/devis?id=eq.' + encodeURIComponent(docId) + '&select=id,payload', {
+      headers: { 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + SUPA_KEY }
+    });
+    const rows = await r.json();
+    const liens = (rows[0] && rows[0].payload && rows[0].payload.liens) || [];
+    const section = document.getElementById('doc-liens-section');
+    const list    = document.getElementById('doc-liens-list');
+    if (!section || !list) return;
+    section.style.display = liens.length ? 'block' : 'none';
+    list.innerHTML = liens.map((l, i) => `<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;">
+      <a href="${l.url}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:8px;padding:9px 11px;background:#1a1a1a;border:1px solid #2a2a2a;border-radius:9px;text-decoration:none;color:#f0f0f0;font-size:13px;font-weight:600;flex:1;">
+        <span style="font-size:16px;">${l.icon||'📄'}</span>
+        <span style="flex:1;">${l.label}</span>
+        <span style="font-size:10px;color:#666;">↗</span>
+      </a>
+      <button onclick="supprimerLienDoc('${docId}',${i})" style="background:none;border:1px solid #3a2020;border-radius:8px;color:#666;font-size:16px;padding:6px 8px;cursor:pointer;" title="Supprimer">🗑</button>
+    </div>`).join('');
+  } catch(e) {}
 }
 </script>
   <script src="offline.js" onerror="console.warn('offline.js non disponible')"></script>
