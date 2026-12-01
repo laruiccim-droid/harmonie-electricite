@@ -1260,6 +1260,9 @@ window.addEventListener('load', async function() {
     document.getElementById('doc-subtitle').textContent = docToRender.numero + ' — ' + (docToRender.client||'');
     document.getElementById('doc-loading') && (document.getElementById('doc-loading').style.display = 'none');
 
+    // Afficher la chaîne complète des interventions liées
+    if (docToRender.bonLieId) _afficherChaineIntervention(docToRender);
+
     // Préparer les données pour genererPDF
     DOC_TYPE = docToRender.type || 'bon';
     DOC_NUM  = docToRender.numero || '';
@@ -3112,8 +3115,8 @@ async function validerDoc() {
         sigIntervenantData: document.getElementById('sig-intervenant').toDataURL(),
         suiviRequis:        document.getElementById('f-suivi-requis')?.checked || false,
         suiviClos:          window._bonExistant.suiviClos || false,
-        bonLieId:           BON_LIE ? (BON_LIE.bonLieId || BON_LIE.id) : (window._bonExistant.bonLieId || null),
-        bonLieData:         BON_LIE ? (BON_LIE.bonLieId ? null : BON_LIE) : (window._bonExistant.bonLieData || null),
+        bonLieId:           BON_LIE ? BON_LIE.id : (window._bonExistant.bonLieId || null),
+        bonLieData:         BON_LIE ? BON_LIE : (window._bonExistant.bonLieData || null),
         statut:             'valide',
         updatedAt:          Date.now()
       });
@@ -3206,8 +3209,8 @@ async function validerDoc() {
       createdAt: Date.now(),
       statut: 'valide',
       suiviRequis: document.getElementById('f-suivi-requis')?.checked || false,
-      bonLieId:   BON_LIE ? (BON_LIE.bonLieId || BON_LIE.id) : null,
-      bonLieData: BON_LIE ? (BON_LIE.bonLieId ? null : BON_LIE) : null,
+      bonLieId:   BON_LIE ? BON_LIE.id : null,
+      bonLieData: BON_LIE ? BON_LIE : null,
       bonLie:     DOC_BON_LIE || null
     };
   }
@@ -4799,6 +4802,55 @@ function toast(msg) {
   if (!t) { console.log('[toast]', msg); return; } // mode PDF silencieux
   t.textContent = msg; t.classList.add('show');
   clearTimeout(toast._t); toast._t = setTimeout(function(){ t.classList.remove('show'); }, 2500);
+}
+
+// ── Chaîne d'interventions (mode détail) ────────────────────────
+async function _afficherChaineIntervention(docActuel) {
+  // Remonter la chaîne complète : docActuel → bonLieId → bonLieId → …
+  const chaine = []; // du plus ancien au plus récent, sans le doc actuel
+  let courantId = docActuel.bonLieId;
+  let securite = 0;
+  while (courantId && securite++ < 10) {
+    try {
+      const r = await fetch(SUPA_URL + '/rest/v1/devis?id=eq.' + encodeURIComponent(courantId) + '&select=id,payload', {
+        headers: { 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + SUPA_KEY }
+      });
+      if (!r.ok) break;
+      const rows = await r.json();
+      if (!rows || !rows[0]) break;
+      const p = rows[0].payload;
+      chaine.unshift({ id: rows[0].id, numero: p.numero || rows[0].id, date: p.date || '', heureDebut: p.heureDebut || '', heureFin: p.heureFin || '', totalTTC: parseFloat(p.totalTTC) || 0, bonLieId: p.bonLieId || null });
+      courantId = p.bonLieId || null;
+    } catch(e) { break; }
+  }
+  if (!chaine.length) return;
+
+  // Trouver ou créer le conteneur dans la card
+  const card = document.getElementById('doc-card');
+  if (!card) return;
+  let hist = document.getElementById('doc-chaine-hist');
+  if (!hist) {
+    hist = document.createElement('div');
+    hist.id = 'doc-chaine-hist';
+    card.insertBefore(hist, card.firstChild);
+  }
+
+  const appBase = 'https://laruiccim-droid.github.io/harmonie-electricite/bon.html?doc=';
+  const lignes = chaine.map(function(b, i) {
+    const isLast = (i === chaine.length - 1);
+    return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">'
+      + '<span style="font-size:14px;color:' + (isLast ? '#f5a623' : '#888') + ';">' + (i === 0 ? '🔗' : '↳') + '</span>'
+      + '<a href="' + appBase + encodeURIComponent(b.id) + '&mode=detail" style="font-size:12px;font-weight:700;color:' + (isLast ? '#f5a623' : '#888') + ';text-decoration:none;">'
+      + b.numero + '</a>'
+      + '<span style="font-size:11px;color:#555;">' + b.date + (b.heureDebut ? ' · ' + b.heureDebut + (b.heureFin ? '–' + b.heureFin : '') : '') + '</span>'
+      + (b.totalTTC ? '<span style="font-size:11px;color:#555;margin-left:auto;">' + b.totalTTC.toFixed(2) + ' €</span>' : '')
+      + '</div>';
+  }).join('');
+
+  hist.innerHTML = '<div style="border-bottom:1px solid #2a2a2a;padding-bottom:10px;margin-bottom:10px;">'
+    + '<div style="font-size:11px;font-weight:700;color:#555;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">🔗 Suite de ' + chaine.length + ' intervention(s) précédente(s)</div>'
+    + lignes
+    + '</div>';
 }
 
 // ── Documents liés (mode détail) ─────────────────────────────────
