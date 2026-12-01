@@ -4380,6 +4380,61 @@ async function _genererPDFInner(docData) {
 
   y += 4;
 
+  // ── PHOTOS INTERVENTION COURANTE ─────────────────────────
+  if (photos && photos.length > 0) {
+    if (y + MIN_SECTION > SAFE_PDF) { doc.addPage(); y = 14; }
+    doc.setFontSize(7);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(...ORANGE);
+    doc.text(_chainePrev.length > 0 ? 'PHOTOS — INTERVENTION COURANTE' : 'PHOTOS', M, y + 4);
+    y += 8;
+
+    const photoW = 50;
+    const photoMargin = 6;
+    let px = M;
+
+    for (var pi = 0; pi < photos.length; pi++) {
+      var photo = photos[pi];
+      var photoSrc = photo.dataUrl || photo.url || null;
+      if (!photoSrc) continue;
+      try {
+        if (!photo.dataUrl && photo.url) {
+          await new Promise(function(resolve) {
+            var xhr = new Image();
+            xhr.crossOrigin = 'anonymous';
+            xhr.onload = function() {
+              var cv = document.createElement('canvas');
+              cv.width = xhr.naturalWidth; cv.height = xhr.naturalHeight;
+              cv.getContext('2d').drawImage(xhr, 0, 0);
+              photoSrc = cv.toDataURL('image/jpeg', 0.9);
+              resolve();
+            };
+            xhr.onerror = function() { photoSrc = null; resolve(); };
+            xhr.src = photo.url;
+          });
+          if (!photoSrc) continue;
+        }
+        var tmpImg = new Image();
+        tmpImg.src = photoSrc;
+        var ratio = tmpImg.naturalHeight > 0 ? tmpImg.naturalWidth / tmpImg.naturalHeight : 1;
+        var photoH = Math.round(photoW / ratio);
+        if (photoH > 60) photoH = 60;
+        if (px + photoW > W - M) { px = M; y += photoH + photoMargin + 8; }
+        if (y + photoH > SAFE_PDF) { doc.addPage(); y = 14; px = M; }
+        doc.addImage(photoSrc, 'JPEG', px, y, photoW, photoH);
+        doc.setDrawColor(200, 200, 200);
+        doc.rect(px, y, photoW, photoH, 'S');
+        if (photo.url) doc.link(px, y, photoW, photoH, { url: photo.url });
+        if (photo.caption) {
+          doc.setFontSize(7); doc.setFont('helvetica', 'italic'); doc.setTextColor(...GREY);
+          doc.text(photo.caption.slice(0, 25), px + photoW/2, y + photoH + 4, { align:'center' });
+        }
+        px += photoW + photoMargin;
+      } catch(imgErr) {}
+    }
+    y += 70;
+  }
+
   // ── INTERVENTIONS PRÉCÉDENTES (chaîne complète) ──────────
   for (var _ci = 0; _ci < _chainePrev.length; _ci++) {
   var bonLieData = _chainePrev[_ci];
@@ -4675,76 +4730,6 @@ async function _genererPDFInner(docData) {
   doc.text('Mathieu LARUICCI', sig2X + sigW/2, y + 33, { align:'center' });
 
   y += 40;
-
-  // ── PHOTOS ───────────────────────────────────────────────
-  if (photos && photos.length > 0) {
-    if (y + MIN_SECTION > SAFE_PDF) { doc.addPage(); y = 14; }
-    doc.setFontSize(7);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(...ORANGE);
-    doc.text('PHOTOS', M, y + 4);
-    y += 8;
-
-    const photoW = 50; // 5cm en mm
-    const photoMargin = 6;
-    let px = M;
-
-    for (var pi = 0; pi < photos.length; pi++) {
-      var photo = photos[pi];
-      var photoSrc = photo.dataUrl || photo.url || null;
-      if (!photoSrc) continue;
-      try {
-        // Charger depuis URL si nécessaire (photo uploadée sur Storage)
-        if (!photo.dataUrl && photo.url) {
-          await new Promise(function(resolve) {
-            var xhr = new Image();
-            xhr.crossOrigin = 'anonymous';
-            xhr.onload = function() {
-              var cv = document.createElement('canvas');
-              cv.width = xhr.naturalWidth; cv.height = xhr.naturalHeight;
-              cv.getContext('2d').drawImage(xhr, 0, 0);
-              photoSrc = cv.toDataURL('image/jpeg', 0.9);
-              resolve();
-            };
-            xhr.onerror = function() { photoSrc = null; resolve(); };
-            xhr.src = photo.url;
-          });
-          if (!photoSrc) continue;
-        }
-        // Calculer hauteur proportionnelle
-        var tmpImg = new Image();
-        tmpImg.src = photoSrc;
-        var ratio = tmpImg.naturalHeight > 0 ? tmpImg.naturalWidth / tmpImg.naturalHeight : 1;
-        var photoH = Math.round(photoW / ratio);
-        if (photoH > 60) photoH = 60; // max 6cm hauteur
-
-        // Nouvelle ligne si pas assez de place
-        if (px + photoW > W - M) {
-          px = M;
-          y += photoH + photoMargin + 8;
-        }
-        if (y + photoH > SAFE_PDF) {
-          doc.addPage(); y = 14; px = M;
-        }
-
-        doc.addImage(photoSrc, 'JPEG', px, y, photoW, photoH);
-        doc.setDrawColor(200, 200, 200);
-        doc.rect(px, y, photoW, photoH, 'S');
-        if (photo.url) doc.link(px, y, photoW, photoH, { url: photo.url });
-
-        // Légende
-        if (photo.caption) {
-          doc.setFontSize(7);
-          doc.setFont('helvetica', 'italic');
-          doc.setTextColor(...GREY);
-          doc.text(photo.caption.slice(0, 25), px + photoW/2, y + photoH + 4, { align:'center' });
-        }
-
-        px += photoW + photoMargin;
-      } catch(imgErr) {}
-    }
-    y += 70;
-  }
 
   // ── PIED DE PAGE ─────────────────────────────────────────
   const pageH = doc.internal.pageSize.getHeight();
