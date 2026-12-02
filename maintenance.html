@@ -3217,6 +3217,12 @@ async function genererDossierSyndic() {
     doc.text('Harmonie Electrique — 06 31 13 47 01 — contact@harmonie-electricite.com', W/2, H - 15, { align:'center' });
   }
 
+  // ══════════════════ PAGE SERVICES NUMÉRIQUES & MAINTENANCE ══════════════════
+  if (avecPres) {
+    doc.addPage();
+    await _pageServicesNumeriques(doc, c);
+  }
+
   // ══════════════════ PAGES CONTRAT (injectées) ══════════════════
   for (var p = 1; p <= contratPagesCount; p++) {
     doc.addPage();
@@ -3286,6 +3292,102 @@ async function genererDossierSyndic() {
   toast('📁 Dossier généré !');
 
   if (pubEspace) await publierEspaceSyndic(c, doc.output('datauristring'));
+}
+
+// Page "Services numériques & principe de maintenance" — partagée entre dossier syndic et email
+async function _pageServicesNumeriques(doc, c) {
+  const W = 210, H = 297, M = 14;
+  const ORANGE = [185,148,62], DARK = [15,15,15], GREY = [100,100,100], WHITE = [255,255,255];
+  function pdfTxt(s){ return (s||'').replace(/[^\x20-\x7E\xA0-\xFF]/g,'?'); }
+
+  doc.setFillColor(...DARK); doc.rect(0, 0, W, H, 'F');
+  doc.setFillColor(...ORANGE); doc.rect(0, 0, W, 2, 'F');
+
+  // Titre
+  doc.setTextColor(...ORANGE); doc.setFont('helvetica','bold'); doc.setFontSize(16);
+  doc.text('Vos services inclus dans le contrat', M, 20);
+  doc.setDrawColor(...ORANGE); doc.setLineWidth(0.3); doc.line(M, 24, W-M, 24);
+
+  // ── Espace en ligne ──
+  var ys = 34;
+  doc.setFillColor(...ORANGE); doc.roundedRect(M, ys-6, 8, 8, 1, 1, 'F');
+  doc.setTextColor(...DARK); doc.setFont('helvetica','bold'); doc.setFontSize(8);
+  doc.text('WEB', M+1.2, ys-0.5);
+  doc.setTextColor(...ORANGE); doc.setFont('helvetica','bold'); doc.setFontSize(13);
+  doc.text('Votre espace en ligne', M+11, ys);
+  ys += 8;
+  doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...WHITE);
+  ['Accedez a tout moment a votre espace personnel securise sur notre site.',
+   'Vous y retrouverez :',
+   '   • L\'historique complet de vos interventions et visites d\'entretien',
+   '   • Les rapports de visite detailles (photos, observations, preconisations)',
+   '   • Les documents contractuels et factures',
+   '   • Le suivi des prochaines echeances et rappels automatiques',
+  ].forEach(function(l){ doc.text(pdfTxt(l), M, ys); ys += 6; });
+  doc.setTextColor(...ORANGE); doc.setFontSize(9);
+  doc.text('www.harmonie-electricite.com  |  ou scannez le QR code ci-dessous', M, ys); ys += 10;
+
+  // ── QR code (dessiné en jsPDF) ──
+  var qrX = M, qrY = ys;
+  // Fond blanc
+  doc.setFillColor(255,255,255); doc.rect(qrX, qrY, 36, 36, 'F');
+  // Coin haut-gauche
+  doc.setFillColor(0,0,0); doc.rect(qrX+2,qrY+2,10,10,'F');
+  doc.setFillColor(255,255,255); doc.rect(qrX+4,qrY+4,6,6,'F');
+  doc.setFillColor(0,0,0); doc.rect(qrX+5.5,qrY+5.5,3,3,'F');
+  // Coin haut-droit
+  doc.setFillColor(0,0,0); doc.rect(qrX+24,qrY+2,10,10,'F');
+  doc.setFillColor(255,255,255); doc.rect(qrX+26,qrY+4,6,6,'F');
+  doc.setFillColor(0,0,0); doc.rect(qrX+27.5,qrY+5.5,3,3,'F');
+  // Coin bas-gauche
+  doc.setFillColor(0,0,0); doc.rect(qrX+2,qrY+24,10,10,'F');
+  doc.setFillColor(255,255,255); doc.rect(qrX+4,qrY+26,6,6,'F');
+  doc.setFillColor(0,0,0); doc.rect(qrX+5.5,qrY+27.5,3,3,'F');
+  // Données centrales
+  doc.setFillColor(0,0,0);
+  [[14,3],[16,3],[14,5],[17,5],[13,7],[15,7],[14,9],[16,9],[13,11],[17,11],[15,13],[13,15],[16,15],[14,17],[12,19],[17,19],[14,21],[16,21],[13,23],[15,23]].forEach(function(p){ doc.rect(qrX+p[0],qrY+p[1],2,2,'F'); });
+  // Texte sous QR
+  doc.setTextColor(...GREY); doc.setFontSize(7); doc.setFont('helvetica','normal');
+  doc.text('Scannez pour acceder', qrX+18, qrY+39, {align:'center'});
+  doc.text('a votre espace en ligne', qrX+18, qrY+43, {align:'center'});
+
+  // Explication à droite du QR
+  doc.setTextColor(...ORANGE); doc.setFont('helvetica','bold'); doc.setFontSize(11);
+  doc.text('Comment utiliser le QR code ?', M+42, qrY+8);
+  doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...WHITE);
+  var yqr = qrY+16;
+  ['1. Ouvrez l\'appareil photo de votre smartphone',
+   '2. Pointez-le vers le QR code ci-contre',
+   '3. Appuyez sur le lien qui appara\xEEt',
+   '4. Acced\xE9z instantan\xE9ment \xE0 votre espace,',
+   '   vos rapports et l\'historique complet.',
+  ].forEach(function(l){ doc.text(pdfTxt(l), M+42, yqr); yqr += 6.5; });
+  ys = qrY + 52;
+
+  // ── Principe de la maintenance ──
+  doc.setFillColor(...ORANGE); doc.roundedRect(M, ys-6, 8, 8, 1, 1, 'F');
+  doc.setTextColor(...DARK); doc.setFont('helvetica','bold'); doc.setFontSize(7);
+  doc.text('MAINT', M+0.5, ys-0.5);
+  doc.setTextColor(...ORANGE); doc.setFont('helvetica','bold'); doc.setFontSize(13);
+  doc.text('Le principe de la maintenance preventive', M+11, ys);
+  ys += 8;
+  doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...WHITE);
+  ['Notre contrat d\'entretien repose sur une logique de maintenance preventive :',
+   'intervenir regulierement pour eviter les pannes plutot que de les subir.',
+   '',
+   'A chaque visite, nos techniciens realisent :',
+   '   • Un controle complet du bon fonctionnement de l\'equipement',
+   '   • Le nettoyage et la lubrification des pieces mecaniques',
+   '   • La verification des securites, fins de course et capteurs',
+   '   • Le reglage des parametres si necessaire',
+   '   • Un rapport de visite transmis par voie numerique',
+   '',
+   'En cas de panne entre deux visites, vous beneficiez d\'une priorite',
+   'd\'intervention et d\'une remise sur les pieces et la main-d\'oeuvre.',
+  ].forEach(function(l){ doc.text(pdfTxt(l), M, ys); ys += 5.5; });
+
+  doc.setFontSize(9); doc.setTextColor(...GREY);
+  doc.text('Harmonie Electrique — 06 31 13 47 01 — contact@harmonie-electricite.com', W/2, H-15, {align:'center'});
 }
 
 // Génère le dossier complet (couverture + présentation + contrat + fin) et retourne le base64
@@ -3377,6 +3479,10 @@ async function _genererDossierBase64(c) {
   yp = bloc('Zone d\'intervention', ['Ain, Savoie, Haute-Savoie, Isere (rayon ~60 km autour de Yenne).'], yp);
   doc.setFontSize(9); doc.setTextColor(...GREY);
   doc.text('Harmonie Electrique — 06 31 13 47 01 — contact@harmonie-electricite.com', W/2, H-15, {align:'center'});
+
+  // ── PAGE SERVICES NUMÉRIQUES & PRINCIPE DE MAINTENANCE ──
+  doc.addPage();
+  await _pageServicesNumeriques(doc, c);
 
   // ── PAGES CONTRAT ──
   await _injecterPagesContrat(doc, c);
