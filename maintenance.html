@@ -3336,6 +3336,8 @@ async function envoyerContratEmail(c) {
   const lienSignature = estProp && c.token_signature
     ? 'https://laruiccim-droid.github.io/harmonie-electricite/signer.html?type=contrat&token=' + c.token_signature
     : null;
+  const eqsList = eqs.map(function(e){ return ' - ' + typeLabel(e.type) + (e.emplacement ? ' (' + e.emplacement + ')' : ''); }).join('\n');
+  const tarif = Number(c.tarif || 0).toFixed(2) + ' € HT / an (' + (Number(c.tarif || 0) * (1 + (c.tva || 20) / 100)).toFixed(2) + ' € TTC)';
   const bodyText = [
     'Bonjour,',
     '',
@@ -3344,12 +3346,12 @@ async function envoyerContratEmail(c) {
       : 'Veuillez trouver ci-joint votre contrat d\'entretien n° ' + c.numero + '.',
     '',
     'Équipements couverts :',
-    eqs.map(function(e){ return ' - ' + typeLabel(e.type) + (e.emplacement ? ' (' + e.emplacement + ')' : ''); }).join('\n'),
+    eqsList,
     '',
-    (c.nb_visites || 2) + ' visites d\'entretien par an — ' + Number(c.tarif || 0).toFixed(2) + ' € HT / an (' + (Number(c.tarif || 0) * (1 + (c.tva || 20) / 100)).toFixed(2) + ' € TTC).',
+    (c.nb_visites || 2) + ' visites d\'entretien par an — ' + tarif + '.',
     '',
     lienSignature
-      ? 'Pour accepter ce contrat, vous pouvez le signer électroniquement en cliquant sur le lien ci-dessous :\n' + lienSignature + '\n\nOu nous retourner le document daté et signé avec la mention « Bon pour accord ».'
+      ? 'Pour accepter ce contrat, signez électroniquement via ce lien :\n' + lienSignature + '\n\nOu retournez-nous le document daté et signé avec la mention « Bon pour accord ».'
       : '',
     '',
     'Cordialement,',
@@ -3357,6 +3359,50 @@ async function envoyerContratEmail(c) {
     'Harmonie Électricité — 06 31 13 47 01',
     'contact@harmonie-electricite.com'
   ].join('\n');
+  const bodyHtml = estProp ? (function() {
+    const eqsHtml = eqs.map(function(e){ return '<li style="margin:4px 0;">' + typeLabel(e.type) + (e.emplacement ? ' <span style="color:#888;">(' + e.emplacement + ')</span>' : '') + '</li>'; }).join('');
+    return '<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body style="margin:0;padding:0;background:#f5f5f5;font-family:Arial,sans-serif;">' +
+      '<table width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f5;padding:32px 0;"><tr><td align="center">' +
+      '<table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.08);">' +
+      // Bande dorée en-tête
+      '<tr><td style="background:#b9943e;height:4px;font-size:0;">&nbsp;</td></tr>' +
+      // En-tête blanc avec nom
+      '<tr><td style="padding:28px 36px 20px;">' +
+        '<p style="margin:0;font-size:11px;color:#b9943e;letter-spacing:2px;text-transform:uppercase;font-weight:bold;">HARMONIE ÉLECTRICITÉ</p>' +
+        '<p style="margin:4px 0 0;font-size:13px;color:#888;">Contrat d\'entretien N° ' + (c.numero || '—') + '</p>' +
+      '</td></tr>' +
+      // Corps
+      '<tr><td style="padding:0 36px 32px;">' +
+        '<p style="margin:0 0 16px;font-size:15px;color:#1a1a1a;">Bonjour,</p>' +
+        '<p style="margin:0 0 20px;font-size:14px;color:#333;line-height:1.6;">Suite à notre passage, veuillez trouver ci-joint notre <strong>proposition de contrat d\'entretien N° ' + (c.numero || '') + '</strong> pour ' + (c.site || 'votre site') + '.</p>' +
+        // Bloc récap
+        '<table width="100%" cellpadding="0" cellspacing="0" style="background:#faf8f3;border:1px solid #e8dfc8;border-radius:6px;margin:0 0 24px;">' +
+          '<tr><td style="padding:16px 20px;">' +
+            '<p style="margin:0 0 8px;font-size:12px;color:#b9943e;text-transform:uppercase;letter-spacing:1px;font-weight:bold;">Équipements couverts</p>' +
+            '<ul style="margin:0 0 14px;padding-left:18px;font-size:13px;color:#333;">' + eqsHtml + '</ul>' +
+            '<p style="margin:0;font-size:13px;color:#555;">' + (c.nb_visites || 2) + ' visites par an &nbsp;•&nbsp; <strong style="color:#1a1a1a;">' + tarif + '</strong></p>' +
+          '</td></tr>' +
+        '</table>' +
+        (lienSignature ?
+          '<p style="margin:0 0 12px;font-size:14px;color:#333;line-height:1.6;">Pour accepter ce contrat, vous pouvez le <strong>signer électroniquement</strong> en un clic :</p>' +
+          // Bouton doré
+          '<table cellpadding="0" cellspacing="0" style="margin:0 0 20px;">' +
+            '<tr><td align="center" style="background:#b9943e;border-radius:6px;">' +
+              '<a href="' + lienSignature + '" style="display:inline-block;padding:14px 32px;font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;letter-spacing:0.5px;">✍&nbsp; Signer le contrat</a>' +
+            '</td></tr>' +
+          '</table>' +
+          '<p style="margin:0 0 24px;font-size:12px;color:#999;">Si le bouton ne s\'affiche pas, copiez ce lien dans votre navigateur :<br><a href="' + lienSignature + '" style="color:#b9943e;word-break:break-all;">' + lienSignature + '</a></p>'
+        : '<p style="margin:0 0 24px;font-size:14px;color:#333;">Pour l\'accepter, retournez-nous le document daté et signé avec la mention <em>« Bon pour accord »</em>.</p>') +
+        '<p style="margin:0;font-size:14px;color:#333;">Cordialement,</p>' +
+        '<p style="margin:6px 0 0;font-size:14px;color:#1a1a1a;font-weight:bold;">Mathieu LARUICCI</p>' +
+        '<p style="margin:2px 0 0;font-size:13px;color:#888;">Harmonie Électricité &nbsp;•&nbsp; 06 31 13 47 01</p>' +
+      '</td></tr>' +
+      // Pied dorée
+      '<tr><td style="background:#b9943e;height:3px;font-size:0;">&nbsp;</td></tr>' +
+      '</table>' +
+      '</td></tr></table>' +
+    '</body></html>';
+  })() : null;
   try {
     const r = await fetch(SEND_EMAIL_URL, {
       method: 'POST',
@@ -3366,6 +3412,7 @@ async function envoyerContratEmail(c) {
         to: c.email,
         subject: (estProp ? 'Proposition de contrat d\'entretien' : 'Contrat d\'entretien') + ' N° ' + c.numero + ' — Harmonie Électricité',
         bodyText: bodyText,
+        bodyHtml: bodyHtml || undefined,
         pdfBase64: pdfBase64,
         pdfFilename: nomFichierContrat(c)
       })
