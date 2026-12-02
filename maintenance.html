@@ -166,7 +166,6 @@ textarea{resize:vertical;min-height:70px;}
   <div class="topbar">
     <button class="back-btn" onclick="showPage('list')">← Retour</button>
     <h1 id="contrat-form-title" style="flex:1;">Nouveau contrat</h1>
-    <button id="btn-save-contrat" onclick="sauvegarderContrat()" style="background:var(--accent);border:none;border-radius:10px;padding:8px 14px;color:#000;font-weight:700;font-size:13px;cursor:pointer;">💾</button>
   </div>
   <div style="padding:0 16px;">
 
@@ -322,6 +321,8 @@ textarea{resize:vertical;min-height:70px;}
       <label>Notes contrat</label>
       <textarea id="cf-notes" placeholder="Conditions particulières, exclusions…" rows="2"></textarea>
     </div>
+
+    <button id="btn-save-contrat" onclick="sauvegarderContrat()" style="width:100%;padding:14px;background:var(--accent);border:none;border-radius:12px;color:#000;font-weight:800;font-size:15px;cursor:pointer;margin-bottom:32px;">💾 Enregistrer le contrat</button>
 
   </div>
 </div>
