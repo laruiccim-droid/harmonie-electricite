@@ -3699,33 +3699,13 @@ async function envoyerContratEmail(c) {
     + ' N° ' + c.numero + ' — Harmonie Électricité';
   var corps = lignes.join('\n');
 
-  // Web Share API uniquement sur mobile (iOS/Android) — sur PC ça ouvre le panneau Windows
-  var isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-  var shareOk = false;
-  if (isMobile && navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
-    try {
-      await navigator.share({
-        files: [pdfFile],
-        title: sujet,
-        text: corps
-      });
-      shareOk = true;
-    } catch(e) {
-      if (e.name !== 'AbortError') console.warn('[Share] Échec Web Share:', e);
-    }
-  }
-
-  if (!shareOk) {
-    // Fallback : télécharger le PDF + ouvrir mailto
-    docProp.save(nomProp);
-    var mailtoUrl = 'mailto:' + encodeURIComponent(c.email || '')
-      + '?subject=' + encodeURIComponent(sujet)
-      + '&body=' + encodeURIComponent('📎 Pièce jointe téléchargée : ' + nomProp + '\n(Attachez-la manuellement au mail)\n\n' + corps);
-    setTimeout(function() { window.location.href = mailtoUrl; }, 600);
-    toast('📥 PDF téléchargé — boîte mail ouverte');
-  } else {
-    toast('✅ PDF partagé avec succès');
-  }
+  // Télécharger le PDF puis ouvrir la boîte mail (mailto: fonctionne sur PC et mobile)
+  docProp.save(nomProp);
+  var mailtoUrl = 'mailto:' + encodeURIComponent(c.email || '')
+    + '?subject=' + encodeURIComponent(sujet)
+    + '&body=' + encodeURIComponent('📎 Pièce jointe : ' + nomProp + '\n(À attacher manuellement)\n\n' + corps);
+  setTimeout(function() { window.location.href = mailtoUrl; }, 600);
+  toast('📥 PDF téléchargé — boîte mail ouverte');
 
   c.date_envoi = new Date().toISOString().split('T')[0];
   await sauvegarderContrats();
