@@ -862,33 +862,33 @@ async function sauvegarderContrats() {
   try {
     localStorage.setItem(MAINT_KEY, JSON.stringify(contratsSlim(CONTRATS)));
   } catch(e) {
-    // Quota dépassé → essai minimal sans aucune base64 photo
     try {
       const minimal = CONTRATS.map(function(c) {
         const cl = JSON.parse(JSON.stringify(c));
         (cl.equipements || []).forEach(function(eq) { (eq.photos || []).forEach(function(p) { delete p.data; }); });
-        // Supprimer aussi les signatures base64 volumineuses des visites
         (cl.visites || []).forEach(function(v) { delete v.signature; delete v.signatureTech; (v.photos || []).forEach(function(p) { if (p.url) delete p.data; }); });
         return cl;
       });
       localStorage.setItem(MAINT_KEY, JSON.stringify(minimal));
       toast('📸 Photos locales allégées — connexion requise pour accès complet');
     } catch(e2) {
-      // localStorage saturé → on vide le cache local (Supabase reste la source de vérité)
       try { localStorage.removeItem(MAINT_KEY); } catch(_) {}
       console.warn('[Maintenance] localStorage plein, cache local supprimé:', e2);
     }
   }
 
-  // 2. Si hors ligne → file d'attente
+  // 2. Si hors ligne → marquer en attente + réessai automatique au retour
   if (!navigator.onLine) {
-    toast('📵 Hors ligne — sauvegardé localement');
+    toast('📵 Hors ligne — sauvegardé localement, sync au retour réseau');
+    localStorage.setItem(MAINT_KEY + '_pending', '1');
     return;
   }
 
+  // 3. Sync Supabase — erreur visible si échec
   try {
-    for (const c of CONTRATS) {
-      const doc = {
+    for (var i = 0; i < CONTRATS.length; i++) {
+      var c = CONTRATS[i];
+      var doc = {
         id: c.id, type: 'maintenance', numero: c.numero, client: c.client,
         tel: c.tel, email: c.email, adresse: c.adresse,
         motif: typeLabel(c.type_eq) + ' · ' + (c.marque||'') + ' ' + (c.modele||''),
@@ -897,17 +897,33 @@ async function sauvegarderContrats() {
         tvaRate: 20, contratData: c,
         updatedAt: Date.now(), createdAt: c.createdAt || Date.now()
       };
-      await fetch(SUPA_URL + '/rest/v1/devis', {
+      var r1 = await fetch(SUPA_URL + '/rest/v1/devis', {
         method: 'POST', headers: SB_H,
         body: JSON.stringify({ id: c.id, payload: doc })
       });
+      if (!r1.ok) throw new Error('devis ' + c.numero + ' : HTTP ' + r1.status);
     }
-    await fetch(SUPA_URL + '/rest/v1/notes', {
+    var r2 = await fetch(SUPA_URL + '/rest/v1/notes', {
       method: 'POST', headers: SB_H,
       body: JSON.stringify({ id: MAINT_KEY, payload: { contrats: CONTRATS, updatedAt: Date.now() } })
     });
-  } catch(e) { console.warn('[Maintenance] Sync Supabase échoué:', e); }
+    if (!r2.ok) throw new Error('notes : HTTP ' + r2.status);
+    localStorage.removeItem(MAINT_KEY + '_pending');
+  } catch(e) {
+    console.warn('[Maintenance] Sync Supabase échoué:', e);
+    localStorage.setItem(MAINT_KEY + '_pending', '1');
+    toast('⚠️ Sauvegarde cloud échouée — données préservées en local. Réessayez dans un moment.');
+  }
 }
+
+// Réessai automatique dès le retour en ligne
+window.addEventListener('online', async function() {
+  if (localStorage.getItem(MAINT_KEY + '_pending') === '1' && CONTRATS.length) {
+    toast('🔄 Retour en ligne — synchronisation…');
+    await sauvegarderContrats();
+    if (!localStorage.getItem(MAINT_KEY + '_pending')) toast('✅ Données synchronisées');
+  }
+});
 
 async function chargerClients() {
   if (!navigator.onLine) return;
