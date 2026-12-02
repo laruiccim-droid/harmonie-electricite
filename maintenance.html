@@ -940,12 +940,21 @@ async function sauvegarderContrats() {
 async function chargerClients() {
   if (!navigator.onLine) return; // Pas de clients hors ligne — recherche désactivée
   try {
-    const r = await fetch(SUPA_URL + '/rest/v1/clients?select=id,payload', {
+    const r = await fetch(SUPA_URL + '/rest/v1/clients?select=id,payload,phone,email,name,address', {
       headers: { 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + SUPA_KEY }
     });
     if (r.ok) {
       const rows = await r.json();
-      CLIENTS_M = rows.map(function(r){ return Object.assign({ id: r.id }, r.payload || r); });
+      CLIENTS_M = rows.map(function(r){
+        const p = r.payload || {};
+        // Fusionner colonnes directes + payload (colonnes directes en fallback)
+        return Object.assign({ id: r.id }, p, {
+          phone: p.phone || r.phone || '',
+          email: p.email || r.email || '',
+          name:  p.name  || p.nom  || r.name || '',
+          address: p.address || p.adresse || r.address || '',
+        });
+      });
       // Cacher les clients en localStorage pour usage offline
       localStorage.setItem('he_clients_cache', JSON.stringify(CLIENTS_M));
     }
@@ -3702,7 +3711,9 @@ function filtrerClientsM(q) {
   dd.innerHTML = filtered.map(function(c){
     const name = c.name || c.nom || '';
     const addr = c.addressIntervention || c.address || c.adresse || '';
-    return '<div style="padding:8px 10px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.05);font-size:13px;" data-name="'+esc(name)+'" data-tel="'+esc(c.phone||c.tel||'')+'" data-email="'+esc(c.email||'')+'" data-addr="'+esc(addr)+'">'
+    const tel = c.phone || c.tel || c.telephone || '';
+    const email = c.email || c.mail || '';
+    return '<div style="padding:8px 10px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.05);font-size:13px;" data-name="'+esc(name)+'" data-tel="'+esc(tel)+'" data-email="'+esc(email)+'" data-addr="'+esc(addr)+'">'
       + '<div style="font-weight:600;">' + esc(name) + '</div>'
       + (addr ? '<div style="font-size:11px;color:var(--muted);">' + esc(addr) + '</div>' : '')
       + '</div>';
