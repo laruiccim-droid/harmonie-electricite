@@ -958,12 +958,16 @@ async function chargerClients() {
       console.log('[Clients] rows reçus:', rows.length, rows[0] && Object.keys(rows[0]));
       CLIENTS_M = rows.map(function(row){
         const p = row.payload || {};
-        return Object.assign({ id: row.id }, p, {
-          phone: p.phone || p.tel || p.telephone || '',
-          email: p.email || p.mail || '',
-          name:  p.name  || p.nom  || '',
-          address: p.addressIntervention || p.address || p.adresse || '',
-        });
+        return {
+          id: row.id,
+          name:              p.name  || p.nom  || '',
+          phone:             p.phone || p.tel  || p.telephone || '',
+          email:             p.email || p.mail || '',
+          // adresse d'intervention = chantier en priorité, sinon adresse principale
+          addressIntervention: p.addressChantier || p.adresseChantier || p.adresseLivraison || p.adresseIntervention || '',
+          // syndic représentant = adresse de facturation (société intermédiaire)
+          syndic:            p.address || p.adresseFacturation || p.adresse || '',
+        };
       });
       console.log('[Clients] CLIENTS_M:', CLIENTS_M.length, 'exemple:', CLIENTS_M[0] && CLIENTS_M[0].name);
       localStorage.setItem('he_clients_cache', JSON.stringify(CLIENTS_M));
@@ -4011,13 +4015,14 @@ function filtrerClientsM(q) {
   }).slice(0, 10);
   const nouveau = '<div style="padding:8px 10px;cursor:pointer;font-size:13px;color:var(--accent);font-weight:700;" data-new="1">＋ Nouveau client « ' + esc(q) + ' »</div>';
   dd.innerHTML = filtered.map(function(c){
-    const name = c.name || c.nom || '';
-    const addr = c.addressIntervention || c.address || c.adresse || '';
-    const tel = c.phone || c.tel || c.telephone || '';
-    const email = c.email || c.mail || '';
-    return '<div style="padding:8px 10px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.05);font-size:13px;" data-name="'+esc(name)+'" data-tel="'+esc(tel)+'" data-email="'+esc(email)+'" data-addr="'+esc(addr)+'">'
-      + '<div style="font-weight:600;">' + esc(name) + '</div>'
-      + (addr ? '<div style="font-size:11px;color:var(--muted);">' + esc(addr) + '</div>' : '')
+    const addrInterv = c.addressIntervention || '';
+    const addrSyndic = c.syndic || '';
+    return '<div style="padding:8px 10px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.05);font-size:13px;"'
+      + ' data-name="'+esc(c.name)+'" data-tel="'+esc(c.phone)+'" data-email="'+esc(c.email)+'"'
+      + ' data-addr="'+esc(addrInterv)+'" data-syndic="'+esc(addrSyndic)+'">'
+      + '<div style="font-weight:600;">' + esc(c.name) + '</div>'
+      + (addrInterv ? '<div style="font-size:11px;color:var(--muted);">📍 ' + esc(addrInterv) + '</div>' : '')
+      + (addrSyndic ? '<div style="font-size:11px;color:var(--muted);opacity:.7;">🏢 ' + esc(addrSyndic) + '</div>' : '')
       + '</div>';
   }).join('') + nouveau;
   const nv = dd.querySelector('[data-new]');
@@ -4028,11 +4033,25 @@ function filtrerClientsM(q) {
   };
   dd.querySelectorAll('div[data-name]').forEach(function(el) {
     el.onclick = function() {
-      document.getElementById('cf-client').value  = el.dataset.name;
-      document.getElementById('cf-tel').value     = el.dataset.tel   || '';
-      document.getElementById('cf-email').value   = el.dataset.email || '';
+      document.getElementById('cf-client').value = el.dataset.name;
+      document.getElementById('cf-tel').value    = el.dataset.tel   || '';
+      document.getElementById('cf-email').value  = el.dataset.email || '';
+      // Adresse d'intervention (chantier)
       if (el.dataset.addr) document.getElementById('cf-adresse').value = el.dataset.addr;
-      // Préremplir nom du site avec le nom du client si le champ est vide
+      // Syndic représentant (adresse de facturation / intermédiaire)
+      const cfSyndic = document.getElementById('cf-syndic');
+      if (cfSyndic && el.dataset.syndic) {
+        cfSyndic.value = el.dataset.syndic;
+        // Si syndic renseigné → type copro + affichage du bloc
+        const cfTypeClient = document.getElementById('cf-type-client');
+        if (cfTypeClient && cfTypeClient.value !== 'copro') {
+          cfTypeClient.value = 'copro';
+          if (typeof majTvaDefaut === 'function') majTvaDefaut();
+        }
+        const cfSyndicBloc = document.getElementById('cf-syndic-bloc');
+        if (cfSyndicBloc) cfSyndicBloc.style.display = 'block';
+      }
+      // Nom du site = nom du client si vide
       const cfSite = document.getElementById('cf-site');
       if (cfSite && !cfSite.value) cfSite.value = el.dataset.name;
       dd.style.display = 'none';
