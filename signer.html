@@ -620,6 +620,29 @@ async function validerContrat(){
     if(!r.ok&&r.status!==201&&r.status!==204){btn.disabled=false;btn.textContent='✅ Valider et signer';alert('Erreur lors de l\'enregistrement. Réessayez.');return;}
   }catch(e){btn.disabled=false;btn.textContent='✅ Valider et signer';alert('Erreur réseau. Vérifiez votre connexion.');return;}
 
+  // ── Passer le contrat en statut "actif" dans he_maintenance_v1 ───────────
+  try{
+    var maintRes=await fetch(SUPA_URL+'/rest/v1/notes?id=eq.he_maintenance_v1&select=payload',{
+      headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY}
+    });
+    if(maintRes.ok){
+      var maintJson=await maintRes.json();
+      if(maintJson&&maintJson[0]&&maintJson[0].payload&&Array.isArray(maintJson[0].payload.contrats)){
+        var contrats=maintJson[0].payload.contrats;
+        var idx=contrats.findIndex(function(c){return c.numero===(contratData&&contratData.numero)||c.id===token;});
+        if(idx>=0){
+          contrats[idx].statut='actif';
+          contrats[idx].dateSigne=dateStr;
+          await fetch(SUPA_URL+'/rest/v1/notes',{
+            method:'POST',
+            headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'},
+            body:JSON.stringify({id:'he_maintenance_v1',payload:{contrats:contrats,updatedAt:Date.now()}})
+          });
+        }
+      }
+    }
+  }catch(e){console.warn('Statut actif non mis à jour',e);}
+
   // ── Génération du PDF signé ────────────────────────────────────────────────
   var pdfBase64 = null;
   try{
