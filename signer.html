@@ -90,18 +90,65 @@
   <div id="loading">⏳ Chargement…</div>
 
   <!-- ══════════════════════════════════════════════════════
-       TABLETTE — QR code (généré automatiquement)
+       VUE CONTRAT — Le client lit et clique Signer en bas
   ══════════════════════════════════════════════════════ -->
-  <div id="step-qr" class="step">
-    <div class="qr-zone" style="padding:32px 20px;">
-      <div style="font-size:40px;margin-bottom:12px;">📱</div>
-      <h2 style="font-size:18px;margin-bottom:8px;">Contrat prêt à signer</h2>
-      <p class="sub" style="font-size:14px;margin-bottom:24px;line-height:1.6;">
-        Présentez ce QR code au client.<br>
-        <strong>Il le scanne avec son téléphone</strong><br>pour finaliser la signature.
+  <div id="step-contrat" class="step">
+
+    <div class="card">
+      <div class="card-title" style="font-size:15px;text-align:center;padding-bottom:8px;">CONTRAT DE MAINTENANCE ÉLECTRIQUE</div>
+      <div style="text-align:center;font-size:12px;color:var(--grey);margin-bottom:12px;" id="c-num-label">N° —</div>
+
+      <div class="card-title">Parties</div>
+      <div class="row"><span class="lbl">Prestataire</span><span class="val">Harmonie Électricité — Mathieu LARDIC</span></div>
+      <div class="row"><span class="lbl">Client</span><span class="val" id="c-client">—</span></div>
+      <div class="row"><span class="lbl">Adresse</span><span class="val" id="c-adresse">—</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Objet du contrat</div>
+      <div class="row"><span class="lbl">Équipement(s)</span><span class="val" id="c-eq">—</span></div>
+      <div class="row"><span class="lbl">Type</span><span class="val" id="c-type">Maintenance électrique</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Conditions financières</div>
+      <div class="row"><span class="lbl">Redevance annuelle</span><span class="val" id="c-tarif">—</span></div>
+      <div class="row"><span class="lbl">Date de début</span><span class="val" id="c-debut">—</span></div>
+      <div class="row"><span class="lbl">Périodicité visites</span><span class="val" id="c-periode">—</span></div>
+    </div>
+
+    <div class="card" style="font-size:12px;color:#444;line-height:1.7;">
+      <div class="card-title">Articles du contrat</div>
+      <p><strong>Art. 1 — Objet</strong><br>Le présent contrat a pour objet la maintenance préventive et curative des équipements électriques mentionnés ci-dessus, conformément aux règles de l'art et à la réglementation en vigueur.</p>
+      <p style="margin-top:10px;"><strong>Art. 2 — Durée</strong><br>Le contrat est conclu pour une durée d'un an à compter de la date de prise d'effet, renouvelable par tacite reconduction, sauf dénonciation par lettre recommandée avec AR au moins 3 mois avant l'échéance.</p>
+      <p style="margin-top:10px;"><strong>Art. 3 — Prestations incluses</strong><br>• Visites de maintenance selon la périodicité définie<br>• Vérification et réglage des équipements<br>• Main-d'œuvre pour les interventions comprises dans le forfait<br>• Rapport d'intervention après chaque visite</p>
+      <p style="margin-top:10px;"><strong>Art. 4 — Prestations exclues</strong><br>• Remplacement de pièces détachées (sauf accord préalable)<br>• Travaux de mise en conformité réglementaire<br>• Dommages causés par des tiers ou cas de force majeure</p>
+      <p style="margin-top:10px;"><strong>Art. 5 — Obligations du client</strong><br>Le client s'engage à assurer l'accès aux équipements lors des visites planifiées et à signaler tout dysfonctionnement dans les meilleurs délais.</p>
+      <p style="margin-top:10px;"><strong>Art. 6 — Pièces de remplacement</strong><br>Les pièces nécessaires seront remplacées après accord du client. Dans la limite de 150 € TTC par visite, le remplacement pourra être effectué sans devis préalable.</p>
+      <p style="margin-top:10px;"><strong>Art. 7 — Responsabilité</strong><br>Harmonie Électricité est assurée en responsabilité civile professionnelle. Sa responsabilité est limitée au montant annuel du contrat en cas de dommage lié à une prestation.</p>
+      <p style="margin-top:10px;"><strong>Art. 8 — Résiliation</strong><br>En cas de manquement grave aux obligations contractuelles, le contrat pourra être résilié de plein droit après mise en demeure restée sans effet dans un délai de 30 jours.</p>
+    </div>
+
+    <div class="card" style="background:#fffbf0;border:1px solid var(--gold);">
+      <p style="font-size:13px;color:var(--dark);text-align:center;line-height:1.6;">
+        En cliquant sur <strong>Signer ce contrat</strong>, vous allez être invité à signer électroniquement ce document depuis votre téléphone.
       </p>
-      <div id="qr-wrap" style="display:inline-block;padding:16px;background:#fff;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,0.12);margin-bottom:20px;"></div>
-      <p style="font-size:12px;color:var(--grey);margin-top:4px;">📷 Ouvrir l'appareil photo et pointer vers le QR code</p>
+    </div>
+
+    <button class="btn btn-gold" style="font-size:16px;padding:18px;" onclick="ouvrirQR()">✍️ Signer ce contrat</button>
+    <div style="height:32px;"></div>
+  </div>
+
+  <!-- Modal QR code (overlay plein écran) -->
+  <div id="modal-qr" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.92);display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;">
+    <div style="background:#fff;border-radius:16px;padding:28px 24px;max-width:340px;width:100%;text-align:center;box-shadow:0 8px 40px rgba(0,0,0,0.5);">
+      <div style="font-size:36px;margin-bottom:10px;">📱</div>
+      <h2 style="font-size:18px;font-weight:800;color:#111;margin-bottom:8px;">Contrat prêt à signer</h2>
+      <p style="font-size:14px;color:#555;margin-bottom:20px;line-height:1.6;">
+        Scannez avec votre téléphone<br>pour finaliser la signature.
+      </p>
+      <div id="qr-wrap" style="display:inline-block;padding:12px;background:#fff;border:1px solid #e0e0e0;border-radius:10px;margin-bottom:16px;"></div>
+      <p style="font-size:11px;color:#999;">📷 Ouvrir l'appareil photo et pointer vers le QR code</p>
     </div>
   </div>
 
@@ -237,7 +284,7 @@ function typeLabel(t){var L={barriere:'Barrière levante motorisée',portail_mot
 function $(id){return document.getElementById(id);}
 function set(id,v){var e=$(id);if(e)e.textContent=v;}
 function setH(id,v){var e=$(id);if(e)e.innerHTML=v;}
-function showStep(id){['step-qr','step-sign','step-bon'].forEach(function(s){var e=$(s);if(e)e.classList.remove('on');});$(id).classList.add('on');$('loading').style.display='none';}
+function showStep(id){['step-contrat','step-sign','step-bon'].forEach(function(s){var e=$(s);if(e)e.classList.remove('on');});$(id).classList.add('on');$('loading').style.display='none';}
 function showError(msg){$('loading').style.display='none';set('msg-error-text',msg);$('msg-error').style.display='block';}
 function showSuccess(msg){$('loading').style.display='none';['step-qr','step-sign','step-bon'].forEach(function(s){var e=$(s);if(e)e.classList.remove('on');});if(msg)setH('msg-success-text',msg);$('msg-success').style.display='block';}
 
@@ -286,29 +333,37 @@ async function initContrat(){
     initCanvasSign();
 
   } else {
-    // ── MODE TABLETTE : affiche QR code directement ───────────────────────
-    // Les données ont déjà été stockées par maintenance.html
-    var base=window.location.href.split('?')[0];
-    var signUrl=base+'?type=contrat&token='+encodeURIComponent(token)+'&step=sign';
-    showStep('step-qr');
-    afficherQR(signUrl);
+    // ── MODE LECTURE : le client lit le contrat + bouton Signer en bas ────
+    var d=contratData||{};
+    set('c-num-label','N° '+(d.numero||'—'));
+    set('c-client',d.client||'—');
+    set('c-adresse',d.adresse||d.site||'—');
+    set('c-eq',d.equipements||'—');
+    set('c-type',d.type||'Maintenance électrique');
+    set('c-tarif',d.tarif||'—');
+    set('c-debut',d.dateDebut||'—');
+    set('c-periode',d.periodicite||'Annuelle');
+    showStep('step-contrat');
   }
 }
 
-function afficherQR(url){
+function ouvrirQR(){
+  var base=window.location.href.split('?')[0];
+  var signUrl=base+'?type=contrat&token='+encodeURIComponent(token)+'&step=sign';
+  var modal=$('modal-qr');
+  modal.style.display='flex';
   var wrap=$('qr-wrap');
-  if(!wrap)return;
   wrap.innerHTML='';
   if(typeof QRCode!=='undefined'){
-    // qrcodejs API : new QRCode(element, options)
-    new QRCode(wrap,{text:url,width:220,height:220,colorDark:'#111111',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.H});
+    new QRCode(wrap,{text:signUrl,width:200,height:200,colorDark:'#111111',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.H});
   } else {
-    // Fallback : image externe
     var img=document.createElement('img');
-    img.src='https://api.qrserver.com/v1/create-qr-code/?size=220x220&data='+encodeURIComponent(url);
-    img.alt='QR Code';img.style.cssText='width:220px;height:220px;display:block;border-radius:4px;';
+    img.src='https://api.qrserver.com/v1/create-qr-code/?size=200x200&data='+encodeURIComponent(signUrl);
+    img.alt='QR Code';img.style.cssText='width:200px;height:200px;display:block;border-radius:4px;';
     wrap.appendChild(img);
   }
+  // Fermer en cliquant en dehors de la carte
+  modal.addEventListener('click',function(e){if(e.target===modal)modal.style.display='none';},{once:true});
 }
 
 async function initBon(){

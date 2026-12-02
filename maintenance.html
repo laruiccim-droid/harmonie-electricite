@@ -3705,6 +3705,30 @@ async function envoyerContratEmail(c) {
   const lienSignature = estProp && c.token_signature
     ? 'https://laruiccim-droid.github.io/harmonie-electricite/signer.html?type=contrat&token=' + c.token_signature
     : null;
+  // Stocker les données du contrat dans Supabase pour signer.html
+  if (estProp && c.token_signature) {
+    const eqsForSigner = eqs.map(function(e){ return typeLabel(e.type) + (e.emplacement?' ('+e.emplacement+')':''); }).join(', ');
+    try {
+      await fetch(SUPA_URL + '/rest/v1/notes', {
+        method: 'POST',
+        headers: SB_H,
+        body: JSON.stringify({
+          id: 'contrat_data_' + c.token_signature,
+          payload: {
+            numero: c.numero||'',
+            client: c.client||'',
+            adresse: c.adresse||c.site||'',
+            email: c.email||'',
+            dateDebut: c.dateDebut||'',
+            tarif: c.tarif ? (Number(c.tarif).toFixed(2)+' € HT/an') : '—',
+            periodicite: (c.nb_visites||2)+' visite(s)/an',
+            equipements: eqsForSigner,
+            type: c.type||'Maintenance électrique'
+          }
+        })
+      });
+    } catch(e) {}
+  }
   const eqsList = eqs.map(function(e){ return ' - ' + typeLabel(e.type) + (e.emplacement ? ' (' + e.emplacement + ')' : ''); }).join('\n');
   const tarif = Number(c.tarif || 0).toFixed(2) + ' € HT / an (' + (Number(c.tarif || 0) * (1 + (c.tva || 20) / 100)).toFixed(2) + ' € TTC)';
   const bodyText = [
