@@ -37,8 +37,31 @@
   .btn:active{opacity:.8;}
   .btn-primary{background:var(--gold);color:#fff;}
   .btn-secondary{background:#f0f0f0;color:#555;}
+  .btn-phone{background:#1d4ed8;color:#fff;font-size:13px;}
 
   .notice{font-size:11px;color:var(--grey);text-align:center;margin-top:8px;line-height:1.5;}
+
+  /* Lu et approuvé */
+  .lu-approuve{display:flex;align-items:flex-start;gap:10px;padding:14px;background:#fffbf0;border:1px solid var(--gold);border-radius:10px;margin-bottom:12px;}
+  .lu-approuve input[type=checkbox]{width:20px;height:20px;accent-color:var(--gold);flex-shrink:0;margin-top:2px;cursor:pointer;}
+  .lu-approuve label{font-size:13px;color:var(--dark);line-height:1.5;cursor:pointer;}
+
+  /* Tampon */
+  .tampon-section{background:#fff;border-radius:12px;padding:16px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,0.06);}
+  .tampon-section h2{font-size:14px;font-weight:700;color:var(--dark);margin-bottom:6px;}
+  .tampon-section p{font-size:12px;color:var(--grey);margin-bottom:10px;}
+  .tampon-preview{width:100%;max-height:160px;object-fit:contain;border:1px solid var(--border);border-radius:8px;display:none;margin-bottom:8px;}
+  .tampon-btns{display:flex;gap:8px;}
+  .btn-tampon{padding:10px 14px;border-radius:8px;border:1px solid var(--border);font-size:13px;font-weight:600;cursor:pointer;background:#fff;color:var(--dark);flex:1;text-align:center;}
+  .btn-tampon:active{background:#f5f5f5;}
+
+  /* Envoyer lien téléphone */
+  .phone-section{background:#fff;border-radius:12px;padding:16px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,0.06);}
+  .phone-section h2{font-size:14px;font-weight:700;color:var(--dark);margin-bottom:6px;}
+  .phone-section p{font-size:12px;color:var(--grey);margin-bottom:10px;}
+  .phone-row{display:flex;gap:8px;}
+  .phone-input{flex:1;padding:10px;border:1px solid var(--border);border-radius:8px;font-size:14px;outline:none;}
+  .btn-send-phone{padding:10px 16px;background:var(--gold);color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;}
 
   #msg-success{display:none;text-align:center;padding:32px 20px;}
   #msg-success .icon{font-size:56px;margin-bottom:12px;}
@@ -76,6 +99,20 @@
       <div class="row" id="row-tarif" style="display:none;"><span class="label">Redevance annuelle</span><span class="val" id="info-tarif">—</span></div>
     </div>
 
+    <!-- Envoyer ce lien sur un téléphone (contrat uniquement) -->
+    <div class="phone-section" id="phone-section" style="display:none;">
+      <h2>📱 Envoyer ce lien sur un téléphone</h2>
+      <p>Entrez un numéro de portable pour partager le lien de signature par SMS.</p>
+      <div class="phone-row">
+        <input id="phone-input" class="phone-input" type="tel" placeholder="06 XX XX XX XX">
+        <button class="btn-send-phone" onclick="envoyerSMS()">Envoyer</button>
+      </div>
+      <div style="margin-top:8px;display:flex;gap:8px;">
+        <button class="btn btn-secondary" style="font-size:12px;padding:8px;" onclick="copierLien()">📋 Copier le lien</button>
+        <button class="btn btn-secondary" style="font-size:12px;padding:8px;" onclick="partagerLien()">🔗 Partager</button>
+      </div>
+    </div>
+
     <!-- Champs identité (contrat uniquement) -->
     <div class="card" id="card-identite" style="display:none;">
       <h2>👤 Votre identité</h2>
@@ -87,6 +124,20 @@
       <input id="sig-lieu" type="text" placeholder="Ville" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;font-size:14px;outline:none;">
     </div>
 
+    <!-- Tampon (contrat uniquement) -->
+    <div class="tampon-section" id="tampon-section" style="display:none;">
+      <h2>🔖 Tampon / cachet (optionnel)</h2>
+      <p>Ajoutez le tampon de votre société. Photo ou fichier image.</p>
+      <img id="tampon-preview" class="tampon-preview" alt="Aperçu tampon">
+      <div class="tampon-btns">
+        <label class="btn-tampon" for="tampon-file-input">📁 Depuis dossier</label>
+        <label class="btn-tampon" for="tampon-camera-input">📷 Prendre une photo</label>
+        <button class="btn-tampon" id="btn-suppr-tampon" onclick="supprimerTampon()" style="display:none;color:#ef4444;">✕ Supprimer</button>
+      </div>
+      <input id="tampon-file-input" type="file" accept="image/*" style="display:none;" onchange="chargerTampon(this)">
+      <input id="tampon-camera-input" type="file" accept="image/*" capture="environment" style="display:none;" onchange="chargerTampon(this)">
+    </div>
+
     <div class="sig-section">
       <h2>✍️ Votre signature</h2>
       <p id="sig-instructions">Signez ci-dessous avec votre doigt.</p>
@@ -94,12 +145,22 @@
         <canvas id="sig-canvas" height="200"></canvas>
         <div class="sig-placeholder" id="sig-placeholder"><span>Signez ici avec votre doigt</span></div>
       </div>
-      <div class="btn-row">
+      <div class="btn-row" style="margin-bottom:0;">
         <button class="btn btn-secondary" onclick="effacer()">🗑 Effacer</button>
-        <button class="btn btn-primary" id="btn-valider" onclick="valider()">✅ Valider et signer</button>
       </div>
-      <p class="notice" id="notice-text">En signant, vous certifiez avoir pris connaissance et accepté le document N°<span id="notice-num">—</span>.<br>Date et heure : <span id="notice-date">—</span></p>
     </div>
+
+    <!-- Lu et approuvé -->
+    <div class="lu-approuve" id="lu-approuve-wrap" style="display:none;">
+      <input type="checkbox" id="cb-lu-approuve">
+      <label for="cb-lu-approuve">J'ai <strong>lu et approuvé</strong> l'intégralité du contrat d'entretien et j'en accepte les conditions générales et particulières.</label>
+    </div>
+
+    <div style="padding:0 0 4px;">
+      <button class="btn btn-primary" id="btn-valider" onclick="valider()" style="width:100%;padding:14px;font-size:15px;">✅ Valider et signer</button>
+    </div>
+    <p class="notice" id="notice-text">En signant, vous certifiez avoir pris connaissance et accepté le document N°<span id="notice-num">—</span>.<br>Date et heure : <span id="notice-date">—</span></p>
+
   </div>
 
   <div id="msg-success">
@@ -130,6 +191,7 @@ var contratData = null;
 var ctx     = null;
 var drawing = false;
 var hasSigned = false;
+var tamponData = null; // base64 du tampon
 
 async function init() {
   if (!token) { showError('Lien de signature manquant.'); return; }
@@ -141,6 +203,9 @@ async function init() {
     document.getElementById('label-motif').textContent = 'Équipement(s)';
     document.getElementById('row-tarif').style.display = '';
     document.getElementById('card-identite').style.display = '';
+    document.getElementById('tampon-section').style.display = '';
+    document.getElementById('lu-approuve-wrap').style.display = 'flex';
+    document.getElementById('phone-section').style.display = '';
     document.getElementById('sig-instructions').textContent = 'Signez ci-dessous avec votre doigt pour accepter le contrat. Vous recevrez une confirmation par email.';
     document.getElementById('notice-text').innerHTML = 'En signant, vous acceptez le contrat d\'entretien N°<span id="notice-num">—</span> et déclarez avoir lu l\'intégralité de ses articles.<br>Date et heure : <span id="notice-date">—</span>';
     await initContrat();
@@ -151,7 +216,6 @@ async function init() {
 }
 
 async function initContrat() {
-  // Vérifier si déjà signé
   try {
     var rs = await fetch(SUPA_URL + '/rest/v1/notes?id=eq.' + encodeURIComponent('sig_' + token), {
       headers: { 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + SUPA_KEY }
@@ -164,7 +228,6 @@ async function initContrat() {
     }
   } catch(e) {}
 
-  // Charger le contrat depuis la table notes
   try {
     var r = await fetch(SUPA_URL + '/rest/v1/notes?id=eq.' + encodeURIComponent(MAINT_KEY), {
       headers: { 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + SUPA_KEY }
@@ -187,8 +250,8 @@ async function initContrat() {
     document.getElementById('info-adresse').textContent = found.site || found.adresse || '—';
     document.getElementById('info-motif').textContent = eqLabels;
     document.getElementById('info-tarif').textContent = found.tarif ? found.tarif.toFixed(2) + ' € HT/an (' + (found.tva||20) + '% TVA)' : '—';
-    document.getElementById('notice-num').textContent = found.numero || '—';
-    document.getElementById('notice-date').textContent = new Date().toLocaleString('fr-FR');
+    document.getElementById('notice-num') && (document.getElementById('notice-num').textContent = found.numero || '—');
+    document.getElementById('notice-date') && (document.getElementById('notice-date').textContent = new Date().toLocaleString('fr-FR'));
     document.getElementById('sig-nom').value = found.client || '';
 
     document.getElementById('loading').style.display = 'none';
@@ -270,8 +333,87 @@ function effacer() {
   document.getElementById('sig-placeholder').style.display='flex';
 }
 
+// ── Tampon ──────────────────────────────────────────────────────────────────
+function chargerTampon(input) {
+  if (!input.files || !input.files[0]) return;
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    tamponData = e.target.result;
+    var prev = document.getElementById('tampon-preview');
+    prev.src = tamponData;
+    prev.style.display = 'block';
+    document.getElementById('btn-suppr-tampon').style.display = '';
+  };
+  reader.readAsDataURL(input.files[0]);
+}
+
+function supprimerTampon() {
+  tamponData = null;
+  var prev = document.getElementById('tampon-preview');
+  prev.src = '';
+  prev.style.display = 'none';
+  document.getElementById('btn-suppr-tampon').style.display = 'none';
+  document.getElementById('tampon-file-input').value = '';
+  document.getElementById('tampon-camera-input').value = '';
+}
+
+// ── Partage du lien ──────────────────────────────────────────────────────────
+function getLienSignature() {
+  return window.location.href;
+}
+
+function copierLien() {
+  var lien = getLienSignature();
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(lien).then(function() {
+      alert('Lien copié dans le presse-papiers !');
+    });
+  } else {
+    var el = document.createElement('textarea');
+    el.value = lien;
+    document.body.appendChild(el);
+    el.select();
+    document.execCommand('copy');
+    document.body.removeChild(el);
+    alert('Lien copié !');
+  }
+}
+
+function partagerLien() {
+  var lien = getLienSignature();
+  if (navigator.share) {
+    navigator.share({
+      title: 'Signature contrat — Harmonie Électricité',
+      text: 'Veuillez signer le contrat d\'entretien Harmonie Électricité',
+      url: lien
+    });
+  } else {
+    copierLien();
+  }
+}
+
+function envoyerSMS() {
+  var tel = (document.getElementById('phone-input').value || '').replace(/\s/g, '');
+  if (!tel) { alert('Entrez un numéro de téléphone.'); return; }
+  var lien = getLienSignature();
+  var msg = encodeURIComponent('Bonjour, veuillez signer votre contrat d\'entretien Harmonie Électricité : ' + lien);
+  // Ouvrir l'application SMS native
+  var smsUrl = 'sms:' + tel + '?body=' + msg;
+  window.location.href = smsUrl;
+}
+
+// ── Validation ───────────────────────────────────────────────────────────────
 async function valider() {
   if (!hasSigned) { alert('Veuillez signer avant de valider.'); return; }
+
+  if (mode === 'contrat') {
+    var cbLu = document.getElementById('cb-lu-approuve');
+    if (cbLu && !cbLu.checked) {
+      alert('Veuillez cocher "Lu et approuvé" pour confirmer la lecture du contrat.');
+      cbLu.focus();
+      return;
+    }
+  }
 
   var canvas = document.getElementById('sig-canvas');
   var sigData = canvas.toDataURL('image/png');
@@ -297,7 +439,6 @@ async function validerContrat(sigData) {
   var lieu = (document.getElementById('sig-lieu').value || '').trim();
   var dateStr = new Date().toLocaleDateString('fr-FR');
 
-  // Enregistrer la signature dans la table notes (id = 'sig_' + token)
   var sigPayload = {
     signe: true,
     signature: sigData,
@@ -307,10 +448,11 @@ async function validerContrat(sigData) {
     date: dateStr,
     numero: contratData ? contratData.numero : '',
     client: contratData ? contratData.client : '',
-    token: token
+    token: token,
+    lu_approuve: true
   };
+  if (tamponData) sigPayload.tampon = tamponData;
 
-  // Upsert dans notes
   var r = await fetch(SUPA_URL + '/rest/v1/notes', {
     method: 'POST',
     headers: {
@@ -327,7 +469,6 @@ async function validerContrat(sigData) {
     alert('Erreur lors de l\'enregistrement. Réessayez.'); return;
   }
 
-  // Envoyer notification email à Mathieu via Cloudflare Worker
   try {
     await fetch(WORKER_URL + '/notify-signature', {
       method: 'POST',
@@ -341,7 +482,7 @@ async function validerContrat(sigData) {
         token: token
       })
     });
-  } catch(e) { /* notification non bloquante */ }
+  } catch(e) {}
 
   showSuccess('Votre signature a été transmise. Le contrat est maintenant signé.<br><strong>Harmonie Électricité</strong> va en prendre connaissance.');
 }
