@@ -359,55 +359,12 @@ textarea{resize:vertical;min-height:70px;}
     <button class="btn btn-outline" onclick="envoyerContratEmail()" id="btn-email-contrat">
       ✉️ Envoyer le contrat par email
     </button>
-    <button class="btn btn-secondary" id="btn-signer-contrat" onclick="ouvrirSignatureContrat()">
+    <button id="btn-signer-contrat" onclick="ouvrirSignatureContrat()" style="display:block;width:100%;padding:14px;border:none;border-radius:12px;background:linear-gradient(135deg,#c9a84c 0%,#b9943e 50%,#a07830 100%);color:#fff;font-size:15px;font-weight:800;letter-spacing:0.5px;cursor:pointer;box-shadow:0 4px 16px rgba(185,148,62,0.45);">
       ✍️ Signer ce contrat
-    </button>
-    <button class="btn btn-outline" id="btn-dossier-syndic" onclick="ouvrirDossierSyndic()" style="border-color:var(--accent);color:var(--accent);">
-      📁 Préparer le dossier syndic
     </button>
   </div>
 </div>
 
-<!-- ═══════════════════════════════════════ DOSSIER SYNDIC ════ -->
-<div id="page-dossier-syndic" class="page">
-  <div class="topbar">
-    <button class="back-btn" onclick="showPage('detail')">← Retour</button>
-    <div style="flex:1;font-size:15px;font-weight:800;">📁 Dossier syndic</div>
-  </div>
-  <div style="padding:0 16px 32px;">
-    <div class="card" style="margin-top:16px;">
-      <div style="font-size:14px;font-weight:700;margin-bottom:12px;color:var(--accent);">Contenu du dossier</div>
-      <label style="display:flex;align-items:center;gap:10px;margin-bottom:10px;cursor:pointer;">
-        <input type="checkbox" id="ds-couverture" checked style="width:18px;height:18px;accent-color:var(--accent);">
-        <span>Page de couverture personnalisée</span>
-      </label>
-      <label style="display:flex;align-items:center;gap:10px;margin-bottom:10px;cursor:pointer;">
-        <input type="checkbox" id="ds-presentation" checked style="width:18px;height:18px;accent-color:var(--accent);">
-        <span>Présentation de l'entreprise</span>
-      </label>
-      <label style="display:flex;align-items:center;gap:10px;margin-bottom:10px;cursor:pointer;">
-        <input type="checkbox" id="ds-contrat" checked disabled style="width:18px;height:18px;accent-color:var(--accent);">
-        <span>Contrat d'entretien (14 articles + annexes)</span>
-      </label>
-      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
-        <input type="checkbox" id="ds-derniere" checked style="width:18px;height:18px;accent-color:var(--accent);">
-        <span>Dernière page (contact &amp; mentions légales)</span>
-      </label>
-    </div>
-    <div class="card" style="margin-top:12px;">
-      <div style="font-size:14px;font-weight:700;margin-bottom:12px;color:var(--accent);">Options</div>
-      <label style="display:flex;align-items:center;gap:10px;margin-bottom:10px;cursor:pointer;">
-        <input type="checkbox" id="ds-espace-client" style="width:18px;height:18px;accent-color:var(--accent);">
-        <span>Rendre disponible dans l'espace syndic <span style="color:var(--muted);font-size:12px;">(gestionnaire notifié)</span></span>
-      </label>
-    </div>
-    <div style="margin-top:16px;display:flex;flex-direction:column;gap:10px;">
-      <button class="btn btn-primary" onclick="genererDossierSyndic()">📥 Télécharger le dossier complet</button>
-      <button class="btn btn-secondary" onclick="exporterContratPDF()">📄 Télécharger le contrat seul</button>
-      <button class="btn btn-outline" onclick="envoyerContratEmail()" id="ds-btn-email" style="border-color:var(--accent);color:var(--accent);">✉️ Envoyer par email (avec dossier)</button>
-    </div>
-  </div>
-</div>
 
 <!-- ═══════════════════════════════════════ SIGNATURE CONTRAT ════ -->
 <div id="page-signature" class="page">
@@ -3665,20 +3622,20 @@ async function envoyerContratEmail(c) {
   if (!c) c = currentContrat;
   if (!c) { toast('Aucun contrat sélectionné'); return; }
 
-  toast('📄 Génération des PDF…');
+  toast('📄 Génération du PDF…');
 
   // Charger jsPDF si besoin
   if (!window.jspdf) {
     await new Promise(function(resolve, reject) {
-      const s = document.createElement('script');
+      var s = document.createElement('script');
       s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
       s.onload = resolve; s.onerror = reject;
       document.head.appendChild(s);
     });
   }
 
-  const eqs = equipementsDe(c);
-  const estProp = c.statut === 'proposition';
+  var eqs = equipementsDe(c);
+  var estProp = c.statut === 'proposition';
 
   // Générer le token de signature si absent
   if (estProp && !c.token_signature) {
@@ -3686,33 +3643,21 @@ async function envoyerContratEmail(c) {
     c.updatedAt = Date.now();
     await sauvegarderContrats();
   }
-  const lienSignature = estProp && c.token_signature
+  var lienSignature = estProp && c.token_signature
     ? 'https://laruiccim-droid.github.io/harmonie-electricite/signer.html?type=contrat&token=' + c.token_signature
     : null;
 
-  // 1. Télécharger la proposition seule
-  const docProp = await construireContratPDF(c);
-  const nomProp = nomFichierContrat(c);
-  docProp.save(nomProp);
+  // Générer le contrat PDF
+  var docProp = await construireContratPDF(c);
+  var nomProp = nomFichierContrat(c);
+  var pdfArrayBuffer = docProp.output('arraybuffer');
+  var pdfFile = new File([pdfArrayBuffer], nomProp, { type: 'application/pdf' });
 
-  // 2. Télécharger le dossier complet si possible
-  let nomDossier = null;
-  try {
-    const dossierBase64 = await _genererDossierBase64(c);
-    nomDossier = 'Dossier_' + (c.client||'').replace(/[^a-zA-Z0-9]/g,'_') + '_' + (c.numero||'') + '.pdf';
-    const link = document.createElement('a');
-    link.href = 'data:application/pdf;base64,' + dossierBase64;
-    link.download = nomDossier;
-    link.click();
-  } catch(e) {
-    console.warn('[Email] Dossier complet non généré:', e);
-  }
+  // Construire le corps du mail
+  var eqsList = eqs.map(function(e){ return '  - ' + typeLabel(e.type) + (e.emplacement ? ' (' + e.emplacement + ')' : ''); }).join('\n');
+  var tarif = Number(c.tarif || 0).toFixed(2) + ' € HT/an (' + (Number(c.tarif || 0) * (1 + (c.tva || 20) / 100)).toFixed(2) + ' € TTC)';
 
-  // 3. Construire le corps du mail
-  const eqsList = eqs.map(function(e){ return '  - ' + typeLabel(e.type) + (e.emplacement ? ' (' + e.emplacement + ')' : ''); }).join('\n');
-  const tarif = Number(c.tarif || 0).toFixed(2) + ' € HT/an (' + (Number(c.tarif || 0) * (1 + (c.tva || 20) / 100)).toFixed(2) + ' € TTC)';
-
-  const lignes = [
+  var lignes = [
     'Bonjour,',
     '',
     estProp
@@ -3737,23 +3682,37 @@ async function envoyerContratEmail(c) {
   lignes.push('Harmonie Électricité — 06 31 13 47 01');
   lignes.push('contact@harmonie-electricite.com');
 
-  const sujet = (estProp ? 'Proposition de contrat d\'entretien' : 'Contrat d\'entretien')
+  var sujet = (estProp ? 'Proposition de contrat d\'entretien' : 'Contrat d\'entretien')
     + ' N° ' + c.numero + ' — Harmonie Électricité';
+  var corps = lignes.join('\n');
 
-  // 4. Ouvrir la boîte mail native avec mailto:
-  const piecesJointes = nomDossier
-    ? '📎 Pièces jointes téléchargées :\n  • ' + nomDossier + '\n  • ' + nomProp + '\n\n(Attachez-les manuellement au mail)\n\n'
-    : '📎 Pièce jointe téléchargée :\n  • ' + nomProp + '\n\n(Attachez-la manuellement au mail)\n\n';
+  // Essayer Web Share API (iOS Safari / Android Chrome — attache le PDF automatiquement)
+  var shareOk = false;
+  if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+    try {
+      await navigator.share({
+        files: [pdfFile],
+        title: sujet,
+        text: corps
+      });
+      shareOk = true;
+    } catch(e) {
+      if (e.name !== 'AbortError') console.warn('[Share] Échec Web Share:', e);
+    }
+  }
 
-  const corps = piecesJointes + lignes.join('\n');
-  const mailtoUrl = 'mailto:' + encodeURIComponent(c.email || '')
-    + '?subject=' + encodeURIComponent(sujet)
-    + '&body=' + encodeURIComponent(corps);
+  if (!shareOk) {
+    // Fallback : télécharger le PDF + ouvrir mailto
+    docProp.save(nomProp);
+    var mailtoUrl = 'mailto:' + encodeURIComponent(c.email || '')
+      + '?subject=' + encodeURIComponent(sujet)
+      + '&body=' + encodeURIComponent('📎 Pièce jointe téléchargée : ' + nomProp + '\n(Attachez-la manuellement au mail)\n\n' + corps);
+    setTimeout(function() { window.location.href = mailtoUrl; }, 600);
+    toast('📥 PDF téléchargé — boîte mail ouverte');
+  } else {
+    toast('✅ PDF partagé avec succès');
+  }
 
-  // Petit délai pour laisser les téléchargements démarrer
-  setTimeout(function() { window.location.href = mailtoUrl; }, 800);
-
-  toast('📥 PDF(s) téléchargé(s) — boîte mail ouverte');
   c.date_envoi = new Date().toISOString().split('T')[0];
   await sauvegarderContrats();
 }
