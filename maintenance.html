@@ -3699,9 +3699,10 @@ async function envoyerContratEmail(c) {
     + ' N° ' + c.numero + ' — Harmonie Électricité';
   var corps = lignes.join('\n');
 
-  // Essayer Web Share API (iOS Safari / Android Chrome — attache le PDF automatiquement)
+  // Web Share API uniquement sur mobile (iOS/Android) — sur PC ça ouvre le panneau Windows
+  var isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   var shareOk = false;
-  if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+  if (isMobile && navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
     try {
       await navigator.share({
         files: [pdfFile],
