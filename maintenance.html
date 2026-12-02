@@ -339,6 +339,7 @@ textarea{resize:vertical;min-height:70px;}
     <div id="detail-prop-actions" style="display:none;">
       <button class="btn btn-green" onclick="changerStatutContrat('actif')">✅ Proposition acceptée → activer le contrat</button>
       <button class="btn btn-secondary" onclick="changerStatutContrat('refuse')">✖ Marquer refusée</button>
+      <button class="btn" onclick="supprimerContrat()" style="background:rgba(239,68,68,.12);color:#ef4444;border:1px solid rgba(239,68,68,.3);">🗑 Supprimer cette proposition</button>
     </div>
     <button class="btn btn-primary" onclick="nouvelleVisite()" style="margin-top:8px;">
       🔧 Lancer une visite de maintenance
@@ -1710,6 +1711,17 @@ async function changerStatutContrat(statut) {
   await sauvegarderContrats();
   toast(statut === 'actif' ? '✅ Contrat activé' : 'Proposition marquée refusée');
   ouvrirDetail(currentContrat.id);
+}
+
+async function supprimerContrat() {
+  if (!currentContrat) return;
+  if (!confirm('Supprimer définitivement la proposition « ' + (currentContrat.client || currentContrat.numero) + ' » ?\nCette action est irréversible.')) return;
+  CONTRATS = CONTRATS.filter(function(c){ return c.id !== currentContrat.id; });
+  await sauvegarderContrats();
+  currentContrat = null;
+  toast('🗑 Proposition supprimée');
+  showPage('list');
+  afficherContrats();
 }
 
 // ═══════════════════════════════════════════════════════════
