@@ -8,7 +8,7 @@
 *{box-sizing:border-box;margin:0;padding:0;}
 :root{
   --bg:#0f0f0f;--surface:#1a1a1a;--surface2:#222;--border:#2a2a2a;
-  --text:#f0f0f0;--muted:#888;--accent:#f5a623;--green:#22c55e;
+  --text:#f0f0f0;--muted:#888;--accent:#b9943e;--green:#22c55e;
   --red:#ef4444;--blue:#60a5fa;--orange:#f97316;
 }
 body{font-family:-apple-system,BlinkMacSystemFont,'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding-bottom:80px;}
@@ -76,7 +76,7 @@ textarea{resize:vertical;min-height:70px;}
 .toast.show{opacity:1;}
 
 /* Fab */
-.fab{position:fixed;bottom:20px;right:16px;width:52px;height:52px;border-radius:14px;background:var(--accent);border:none;cursor:pointer;z-index:100;box-shadow:0 4px 16px rgba(245,166,35,.4);display:flex;align-items:center;justify-content:center;font-size:26px;}
+.fab{position:fixed;bottom:20px;right:16px;width:52px;height:52px;border-radius:14px;background:var(--accent);border:none;cursor:pointer;z-index:100;box-shadow:0 4px 16px rgba(185,148,62,.4);display:flex;align-items:center;justify-content:center;font-size:26px;}
 .fab.fab-hidden{display:none;}
 
 /* Page */
@@ -547,7 +547,7 @@ textarea{resize:vertical;min-height:70px;}
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
         <div style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;">📷 Photos</div>
-        <button onclick="ajouterPhotoLibre()" style="padding:6px 12px;border-radius:8px;border:1px solid var(--accent);background:rgba(245,166,35,0.08);color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;">+ Ajouter</button>
+        <button onclick="ajouterPhotoLibre()" style="padding:6px 12px;border-radius:8px;border:1px solid var(--accent);background:rgba(185,148,62,0.08);color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;">+ Ajouter</button>
       </div>
       <div id="vf-photos-list"></div>
       <input type="file" id="photo-input" accept="image/*" capture="environment" style="display:none;" onchange="handlePhoto(event)">
@@ -1437,11 +1437,11 @@ function renderEquipements() {
       return '<label style="text-transform:none;font-size:12px;color:var(--text);display:flex;align-items:center;gap:6px;font-weight:500;letter-spacing:0;"><input type="checkbox" style="width:auto;" data-acc="' + esc(a) + '"' + ((e.accessoires||[]).indexOf(a) !== -1 ? ' checked' : '') + '> ' + esc(a) + '</label>';
     }).join('')
     + (accPerso.length ? '<div style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">'
-        + accPerso.map(function(a){ return '<span style="background:rgba(245,166,35,.15);border:1px solid var(--accent);border-radius:20px;padding:2px 10px;font-size:12px;color:var(--accent);display:inline-flex;align-items:center;gap:5px;" data-custom-acc="' + esc(a) + '">' + esc(a) + '<button type="button" onclick="supprimerAccPerso(this)" style="background:none;border:none;color:var(--accent);cursor:pointer;font-size:14px;line-height:1;padding:0;">×</button></span>'; }).join('')
+        + accPerso.map(function(a){ return '<span style="background:rgba(185,148,62,.15);border:1px solid var(--accent);border-radius:20px;padding:2px 10px;font-size:12px;color:var(--accent);display:inline-flex;align-items:center;gap:5px;" data-custom-acc="' + esc(a) + '">' + esc(a) + '<button type="button" onclick="supprimerAccPerso(this)" style="background:none;border:none;color:var(--accent);cursor:pointer;font-size:14px;line-height:1;padding:0;">×</button></span>'; }).join('')
         + '</div>' : '')
     + '<div style="grid-column:1/-1;display:flex;gap:6px;margin-top:6px;">'
     + '<input type="text" id="acc-input-' + i + '" placeholder="Autre accessoire…" style="flex:1;padding:7px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:13px;" onkeydown="if(event.key===\'Enter\'){event.preventDefault();ajouterAccPerso(' + i + ')}">'
-    + '<button type="button" onclick="ajouterAccPerso(' + i + ')" style="padding:7px 14px;border-radius:8px;border:1px solid var(--accent);background:rgba(245,166,35,.1);color:var(--accent);font-size:18px;cursor:pointer;font-weight:700;">＋</button>'
+    + '<button type="button" onclick="ajouterAccPerso(' + i + ')" style="padding:7px 14px;border-radius:8px;border:1px solid var(--accent);background:rgba(185,148,62,.1);color:var(--accent);font-size:18px;cursor:pointer;font-weight:700;">＋</button>'
     + '</div>';
     const photos = (e.photos || []).map(function(p, j){
       return '<div style="position:relative;"><img src="' + esc(p.url || p.data) + '" style="width:70px;height:70px;object-fit:cover;border-radius:8px;border:1px solid var(--border);">'
@@ -1921,7 +1921,7 @@ function setCheck(key, val, btn) {
         const next = items[idx + 1];
         next.scrollIntoView({ behavior: 'smooth', block: 'center' });
         // Légère mise en évidence
-        next.style.background = 'rgba(245,166,35,0.08)';
+        next.style.background = 'rgba(185,148,62,0.08)';
         setTimeout(function(){ next.style.background = ''; }, 600);
       }
     }, 150);
