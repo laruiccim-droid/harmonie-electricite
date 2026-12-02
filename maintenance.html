@@ -3327,6 +3327,15 @@ async function envoyerContratEmail(c) {
   const pdfBase64 = doc.output('datauristring').split(',')[1];
   const eqs = equipementsDe(c);
   const estProp = c.statut === 'proposition';
+  // Générer le token de signature si absent (pour propositions)
+  if (estProp && !c.token_signature) {
+    c.token_signature = 'SIG_' + Date.now() + '_' + Math.random().toString(36).slice(2,9);
+    c.updatedAt = Date.now();
+    await sauvegarderContrats();
+  }
+  const lienSignature = estProp && c.token_signature
+    ? 'https://laruiccim-droid.github.io/harmonie-electricite/signer.html?type=contrat&token=' + c.token_signature
+    : null;
   const bodyText = [
     'Bonjour,',
     '',
@@ -3339,7 +3348,9 @@ async function envoyerContratEmail(c) {
     '',
     (c.nb_visites || 2) + ' visites d\'entretien par an — ' + Number(c.tarif || 0).toFixed(2) + ' € HT / an (' + (Number(c.tarif || 0) * (1 + (c.tva || 20) / 100)).toFixed(2) + ' € TTC).',
     '',
-    estProp ? 'Pour l\'accepter, il suffit de nous retourner le document daté et signé avec la mention « Bon pour accord ».' : '',
+    lienSignature
+      ? 'Pour accepter ce contrat, vous pouvez le signer électroniquement en cliquant sur le lien ci-dessous :\n' + lienSignature + '\n\nOu nous retourner le document daté et signé avec la mention « Bon pour accord ».'
+      : '',
     '',
     'Cordialement,',
     'Mathieu LARUICCI',
