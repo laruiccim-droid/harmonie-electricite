@@ -3727,8 +3727,9 @@ function filtrerClientsM(q) {
   dd.querySelectorAll('div[data-name]').forEach(function(el) {
     el.onclick = function() {
       document.getElementById('cf-client').value  = el.dataset.name;
-      document.getElementById('cf-tel').value     = el.dataset.tel;
-      document.getElementById('cf-email').value   = el.dataset.email;
+      document.getElementById('cf-tel').value     = el.dataset.tel   || '';
+      document.getElementById('cf-email').value   = el.dataset.email || '';
+      console.log('[Client sélectionné]', el.dataset.name, '| tél:', el.dataset.tel, '| email:', el.dataset.email);
       if (el.dataset.addr) document.getElementById('cf-adresse').value = el.dataset.addr;
       // Préremplir nom du site avec le nom du client si le champ est vide
       const cfSite = document.getElementById('cf-site');
