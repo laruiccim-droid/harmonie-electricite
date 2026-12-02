@@ -131,29 +131,62 @@ export default {
     if (path === '/notify-signature') {
       try {
         const body = await request.json();
-        const { type, numero, client, signataire, date, token } = body;
+        const { type, numero, client, signataire, date, dateHeure, token, clientEmail, pdfBase64, notifierFacture } = body;
         const mathieuEmail = env.MATHIEU_EMAIL || 'contact@harmonie-electricite.com';
+        const pdfFilename = 'Contrat_' + (numero || token || 'HE') + '_signe.pdf';
 
-        // Envoyer notification via Gmail si refresh_token dispo
         if (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.GMAIL_REFRESH_TOKEN) {
           const accessToken = await getAccessToken(env.GMAIL_REFRESH_TOKEN, env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET);
-          const subject = '[Harmonie] Contrat ' + (numero || '') + ' signé — ' + (client || '');
-          const bodyText = [
+
+          // 1. Notification à Mathieu (avec PDF en pièce jointe + mention facturation si demandé)
+          const subjectMathieu = '[Harmonie] Contrat ' + (numero || '') + ' signé — ' + (client || '');
+          const bodyTextMathieu = [
             'Bonjour Mathieu,',
             '',
             'Le contrat d\'entretien N° ' + (numero || '?') + ' vient d\'être signé.',
             '',
             'Client : ' + (client || '—'),
             'Signataire : ' + (signataire || '—'),
-            'Date : ' + (date || new Date().toLocaleDateString('fr-FR')),
+            'Date : ' + (dateHeure || date || new Date().toLocaleDateString('fr-FR')),
             '',
-            'Le contrat est maintenant disponible dans l\'espace syndic.',
+            notifierFacture ? '⚠️ ACTION REQUISE : Merci d\'établir la facture correspondante.' : '',
+            '',
+            'Le contrat signé est joint à cet email.',
             '',
             'Cordialement,',
             'Harmonie Électricité — Application métier',
-          ].join('\n');
-          const raw = buildEmailRaw({ to: mathieuEmail, subject, bodyText });
-          await sendGmail(accessToken, raw);
+          ].filter(l => l !== undefined).join('\n');
+          const rawMathieu = buildEmailRaw({
+            to: mathieuEmail,
+            subject: subjectMathieu,
+            bodyText: bodyTextMathieu,
+            pdfBase64: pdfBase64 || null,
+            pdfFilename: pdfBase64 ? pdfFilename : null,
+          });
+          await sendGmail(accessToken, rawMathieu);
+
+          // 2. Email de confirmation au client avec le contrat signé en pièce jointe
+          if (clientEmail) {
+            const subjectClient = 'Votre contrat de maintenance Harmonie Électricité — signé';
+            const bodyHtmlClient = [
+              '<p>Bonjour,</p>',
+              '<p>Nous confirmons la signature de votre contrat de maintenance électrique N°&nbsp;<strong>' + (numero || '?') + '</strong>.</p>',
+              '<p><strong>Signataire :</strong> ' + (signataire || '—') + '<br>',
+              '<strong>Date :</strong> ' + (dateHeure || date || '') + '</p>',
+              pdfBase64 ? '<p>Le contrat signé par les deux parties est joint à cet email en pièce jointe.</p>' : '',
+              '<p>Cordialement,<br><strong>Harmonie Électricité</strong><br>225 Chemin des Bochets — Chambéry<br>contact@harmonie-electricite.com</p>',
+            ].join('');
+            const bodyTextClient = 'Bonjour,\n\nNous confirmons la signature de votre contrat N° ' + (numero || '?') + '.\n\nSignataire : ' + (signataire || '—') + '\nDate : ' + (dateHeure || date || '') + '\n\nLe contrat signé est joint à cet email.\n\nCordialement,\nHarmonie Électricité';
+            const rawClient = buildEmailRaw({
+              to: clientEmail,
+              subject: subjectClient,
+              bodyText: bodyTextClient,
+              bodyHtml: bodyHtmlClient,
+              pdfBase64: pdfBase64 || null,
+              pdfFilename: pdfBase64 ? pdfFilename : null,
+            });
+            await sendGmail(accessToken, rawClient);
+          }
         }
 
         return json({ success: true });
