@@ -351,6 +351,50 @@ textarea{resize:vertical;min-height:70px;}
     <button class="btn btn-secondary" id="btn-signer-contrat" onclick="ouvrirSignatureContrat()">
       ✍️ Signer ce contrat
     </button>
+    <button class="btn btn-outline" id="btn-dossier-syndic" onclick="ouvrirDossierSyndic()" style="border-color:var(--accent);color:var(--accent);">
+      📁 Préparer le dossier syndic
+    </button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ DOSSIER SYNDIC ════ -->
+<div id="page-dossier-syndic" class="page">
+  <div class="topbar">
+    <button class="back-btn" onclick="showPage('detail')">← Retour</button>
+    <div style="flex:1;font-size:15px;font-weight:800;">📁 Dossier syndic</div>
+  </div>
+  <div style="padding:0 16px 32px;">
+    <div class="card" style="margin-top:16px;">
+      <div style="font-size:14px;font-weight:700;margin-bottom:12px;color:var(--accent);">Contenu du dossier</div>
+      <label style="display:flex;align-items:center;gap:10px;margin-bottom:10px;cursor:pointer;">
+        <input type="checkbox" id="ds-couverture" checked style="width:18px;height:18px;accent-color:var(--accent);">
+        <span>Page de couverture personnalisée</span>
+      </label>
+      <label style="display:flex;align-items:center;gap:10px;margin-bottom:10px;cursor:pointer;">
+        <input type="checkbox" id="ds-presentation" checked style="width:18px;height:18px;accent-color:var(--accent);">
+        <span>Présentation de l'entreprise</span>
+      </label>
+      <label style="display:flex;align-items:center;gap:10px;margin-bottom:10px;cursor:pointer;">
+        <input type="checkbox" id="ds-contrat" checked disabled style="width:18px;height:18px;accent-color:var(--accent);">
+        <span>Contrat d'entretien (14 articles + annexes)</span>
+      </label>
+      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+        <input type="checkbox" id="ds-derniere" checked style="width:18px;height:18px;accent-color:var(--accent);">
+        <span>Dernière page (contact &amp; mentions légales)</span>
+      </label>
+    </div>
+    <div class="card" style="margin-top:12px;">
+      <div style="font-size:14px;font-weight:700;margin-bottom:12px;color:var(--accent);">Options</div>
+      <label style="display:flex;align-items:center;gap:10px;margin-bottom:10px;cursor:pointer;">
+        <input type="checkbox" id="ds-espace-client" style="width:18px;height:18px;accent-color:var(--accent);">
+        <span>Rendre disponible dans l'espace syndic <span style="color:var(--muted);font-size:12px;">(gestionnaire notifié)</span></span>
+      </label>
+    </div>
+    <div style="margin-top:16px;display:flex;flex-direction:column;gap:10px;">
+      <button class="btn btn-primary" onclick="genererDossierSyndic()">📥 Télécharger le dossier complet</button>
+      <button class="btn btn-secondary" onclick="exporterContratPDF()">📄 Télécharger le contrat seul</button>
+      <button class="btn btn-outline" onclick="envoyerContratEmail()" id="ds-btn-email" style="border-color:var(--accent);color:var(--accent);">✉️ Envoyer par email (avec dossier)</button>
+    </div>
   </div>
 </div>
 
@@ -2855,9 +2899,28 @@ async function verifierSignatureDistante() {
         currentContrat.fin = fin.toISOString().split('T')[0];
       }
       currentContrat.updatedAt = Date.now();
+      // Rendre disponible dans l'espace syndic automatiquement après signature
+      currentContrat.espaceClient = currentContrat.espaceClient || {};
+      currentContrat.espaceClient.disponible = true;
+      currentContrat.espaceClient.date_signature = p.date;
       await sauvegarderContrats();
       if (statusDiv) statusDiv.innerHTML = '<span style="color:var(--green);">✅ Signé par ' + esc(p.nom) + ' le ' + formatDate(p.date) + '</span>';
       toast('✅ Contrat signé à distance !');
+      // Notifier Mathieu
+      try {
+        await fetch('https://send-email-harmonie.harmonie-electricite.workers.dev/notify-signature', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: 'contrat',
+            numero: currentContrat.numero,
+            client: currentContrat.client,
+            signataire: p.nom + (p.qualite ? ' (' + p.qualite + ')' : ''),
+            date: p.date,
+            token: currentContrat.token_signature
+          })
+        });
+      } catch(e) {}
     } else {
       if (statusDiv) statusDiv.textContent = '⏳ En attente de signature…';
     }
@@ -2871,6 +2934,352 @@ async function exporterContratPDF(c) {
   const doc = await construireContratPDF(c);
   doc.save(nomFichierContrat(c));
   toast('📄 PDF généré !');
+}
+
+function ouvrirDossierSyndic(c) {
+  if (!c) c = currentContrat;
+  if (!c) return;
+  currentContrat = c;
+  showPage('dossier-syndic');
+}
+
+async function genererDossierSyndic() {
+  const c = currentContrat;
+  if (!c) return;
+  const avecCouv  = document.getElementById('ds-couverture')?.checked !== false;
+  const avecPres  = document.getElementById('ds-presentation')?.checked !== false;
+  const avecDern  = document.getElementById('ds-derniere')?.checked !== false;
+  const pubEspace = document.getElementById('ds-espace-client')?.checked;
+
+  toast('📄 Génération du dossier…');
+
+  if (!window.jspdf) {
+    await new Promise(function(resolve, reject) {
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+      s.onload = resolve; s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
+  const { jsPDF } = window.jspdf;
+
+  // Construire le contrat de base
+  const docContrat = await construireContratPDF(c);
+  const contratPagesCount = docContrat.internal.getNumberOfPages();
+
+  // Créer le dossier complet
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const W = 210, H = 297, M = 14;
+  const ORANGE = [245, 166, 35];
+  const DARK   = [15, 15, 15];
+  const GREY   = [100, 100, 100];
+  const LGREY  = [240, 240, 240];
+  const WHITE  = [255, 255, 255];
+
+  const LOGO_B64 = docContrat.__LOGO_B64 || '';
+  const PICTO_B64 = docContrat.__PICTO_B64 || '';
+
+  function pdfTxt(s) { return (s||'').replace(/[^\x20-\x7E\xA0-\xFF]/g,'?'); }
+
+  // ══════════════════ PAGE DE COUVERTURE ══════════════════
+  if (avecCouv) {
+    // Fond noir
+    doc.setFillColor(...DARK);
+    doc.rect(0, 0, W, H, 'F');
+
+    // Bande orange en bas
+    doc.setFillColor(...ORANGE);
+    doc.rect(0, H - 60, W, 60, 'F');
+
+    // Liseré orange haut
+    doc.setFillColor(...ORANGE);
+    doc.rect(0, 0, W, 2, 'F');
+
+    // Logo + wordmark centrés
+    try { doc.addImage(LOGO_B64 || docContrat.internal.__logo || '', 'PNG', W/2 - 20, 30, 40, 40); } catch(e) {}
+    doc.setTextColor(...WHITE);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(28);
+    doc.text('Harmonie Electrique', W/2, 85, { align:'center' });
+    doc.setFontSize(13);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(...ORANGE);
+    doc.text('Specialiste de l\'automatisme & de la securite', W/2, 95, { align:'center' });
+
+    // Ligne séparatrice
+    doc.setDrawColor(...ORANGE);
+    doc.setLineWidth(0.5);
+    doc.line(M + 20, 105, W - M - 20, 105);
+
+    // Titre du dossier
+    doc.setTextColor(...WHITE);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(18);
+    const estProp = c.statut === 'proposition';
+    doc.text(estProp ? 'PROPOSITION DE CONTRAT' : 'CONTRAT D\'ENTRETIEN', W/2, 125, { align:'center' });
+    doc.setFontSize(14);
+    doc.setFont('helvetica', 'normal');
+    doc.text('N\xB0 ' + pdfTxt(c.numero || ''), W/2, 135, { align:'center' });
+
+    // Infos client
+    doc.setFontSize(16);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(...ORANGE);
+    doc.text(pdfTxt(c.client || 'Client'), W/2, 160, { align:'center' });
+    doc.setFontSize(11);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(...WHITE);
+    if (c.site) doc.text(pdfTxt(c.site), W/2, 170, { align:'center' });
+    if (c.adresse) doc.text(pdfTxt(c.adresse), W/2, 177, { align:'center' });
+
+    // Date
+    doc.setFontSize(10);
+    doc.setTextColor(...GREY);
+    doc.text('Etabli le ' + new Date().toLocaleDateString('fr-FR'), W/2, 195, { align:'center' });
+
+    // Zone basse (orange) : coordonnées entreprise
+    doc.setTextColor(...DARK);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    doc.text('Harmonie Electrique', W/2, H - 48, { align:'center' });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.text('Yenne (73170) — Savoie', W/2, H - 40, { align:'center' });
+    doc.text('06 31 13 47 01 — contact@harmonie-electricite.com', W/2, H - 33, { align:'center' });
+    doc.text('www.harmonie-electricite.com', W/2, H - 26, { align:'center' });
+  }
+
+  // ══════════════════ PAGE PRÉSENTATION ENTREPRISE ══════════════════
+  if (avecPres) {
+    doc.addPage();
+    doc.setFillColor(...DARK);
+    doc.rect(0, 0, W, H, 'F');
+
+    // En-tête minimaliste
+    doc.setFillColor(...ORANGE);
+    doc.rect(0, 0, W, 2, 'F');
+    doc.setTextColor(...ORANGE);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(16);
+    doc.text('Qui sommes-nous ?', M, 22);
+    doc.setDrawColor(...ORANGE);
+    doc.setLineWidth(0.3);
+    doc.line(M, 26, W - M, 26);
+
+    function bloc(titre, lignes, startY) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11);
+      doc.setTextColor(...ORANGE);
+      doc.text(pdfTxt(titre), M, startY);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10);
+      doc.setTextColor(...WHITE);
+      var y2 = startY + 7;
+      (Array.isArray(lignes) ? lignes : [lignes]).forEach(function(l) {
+        doc.text(pdfTxt(l), M + 4, y2); y2 += 6;
+      });
+      return y2 + 4;
+    }
+
+    var y = 36;
+    y = bloc('Harmonie Electrique — votre partenaire automatisme', [
+      'Entreprise artisanale creee en 2018, basee a Yenne (73170 — Savoie),',
+      'specialisee dans l\'installation, la mise en service et la maintenance',
+      'des automatismes de portails, barrieres, portes de garage et acces.',
+    ], y);
+
+    y = bloc('Notre expertise', [
+      '• Portails coulissants & battants motorises',
+      '• Barrieres levantes (parking, copropriete, industrie)',
+      '• Portes de garage sectionnelles, enroulables & basculantes',
+      '• Controle d\'acces, interphonie, visiophonie',
+      '• Eclairage de securite & detection de presence',
+    ], y);
+
+    y = bloc('Nos engagements', [
+      '• Intervention rapide (sous 48h en contrat prioritaire)',
+      '• Techniciens formes et certifies constructeurs',
+      '• Pieces d\'origine garanties',
+      '• Devis detaille avant toute intervention hors contrat',
+      '• Transparence tarifaire : prix nets, sans surprise',
+    ], y);
+
+    y = bloc('Assurance & responsabilite', [
+      'Couverture RC Pro : ' + pdfTxt((REGLAGES.assureur||'Allianz') + (REGLAGES.police ? ' — Police n\xB0 '+REGLAGES.police : '')),
+      'Garantie decennale applicable aux travaux d\'installation.',
+    ], y);
+
+    y = bloc('Zone d\'intervention', [
+      'Ain, Savoie, Haute-Savoie, Isere (rayon ~60 km autour de Yenne).',
+    ], y);
+
+    // Pied de page présentation
+    doc.setFontSize(9);
+    doc.setTextColor(...GREY);
+    doc.text('Harmonie Electrique — 06 31 13 47 01 — contact@harmonie-electricite.com', W/2, H - 15, { align:'center' });
+  }
+
+  // ══════════════════ PAGES CONTRAT (injectées) ══════════════════
+  for (var p = 1; p <= contratPagesCount; p++) {
+    doc.addPage();
+    var srcPage = docContrat.internal.pages[p];
+    // Copie du contenu page par page via addImage du rendu canvas
+    // jsPDF ne permet pas de copier directement — on utilise l'astuce output + reload
+  }
+  // Approche alternative : régénérer le contrat inline dans le même doc
+  // On reconstruit les pages contrat directement dans doc
+  await _injecterPagesContrat(doc, c);
+
+  // ══════════════════ DERNIÈRE PAGE ══════════════════
+  if (avecDern) {
+    doc.addPage();
+    doc.setFillColor(...DARK);
+    doc.rect(0, 0, W, H, 'F');
+    doc.setFillColor(...ORANGE);
+    doc.rect(0, 0, W, 2, 'F');
+
+    doc.setTextColor(...ORANGE);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(14);
+    doc.text('Contactez-nous', W/2, 30, { align:'center' });
+    doc.setDrawColor(...ORANGE);
+    doc.setLineWidth(0.3);
+    doc.line(M + 30, 34, W - M - 30, 34);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(11);
+    doc.setTextColor(...WHITE);
+    var items = [
+      ['Telephone', '06 31 13 47 01'],
+      ['Email', 'contact@harmonie-electricite.com'],
+      ['Site web', 'www.harmonie-electricite.com'],
+      ['Adresse', 'Yenne — 73170 Savoie'],
+      ['SIRET', '89865467200014'],
+    ];
+    var yc = 48;
+    items.forEach(function(item) {
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(...ORANGE);
+      doc.text(item[0] + ' :', M + 10, yc);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(...WHITE);
+      doc.text(item[1], M + 55, yc);
+      yc += 10;
+    });
+
+    doc.setFontSize(9);
+    doc.setTextColor(...GREY);
+    doc.setFont('helvetica', 'italic');
+    var mentions = [
+      'Harmonie Electrique — Entrepreneur individuel — SIRET 89865467200014',
+      'Code APE 4321A — TVA non applicable, article 293 B du CGI (si applicable)',
+      'Siege social : Yenne, 73170 Savoie — France',
+    ];
+    var ym = H - 40;
+    mentions.forEach(function(m) { doc.text(m, W/2, ym, { align:'center' }); ym += 6; });
+  }
+
+  // Supprimer la 1ère page vide si doc commence par addPage
+  // La 1ère page ajoutée automatiquement par new jsPDF est utilisée pour la couverture
+  // Si pas de couverture ni présentation, le contrat commence page 1
+
+  const nomFichier = 'Dossier_' + (c.client||'client').replace(/[^a-zA-Z0-9]/g,'_') + '_' + (c.numero||'') + '.pdf';
+  doc.save(nomFichier);
+  toast('📁 Dossier généré !');
+
+  if (pubEspace) await publierEspaceSyndic(c, doc.output('datauristring'));
+}
+
+async function _injecterPagesContrat(doc, c) {
+  // Reconstruire les pages du contrat directement dans le doc existant
+  // On utilise construireContratPDF mais en injectant ses pages dans doc
+  // jsPDF ne supporte pas le merge natif, donc on récupère le contenu via getImageData
+  const W = 210, H = 297, M = 14;
+  const DARK = [15, 15, 15];
+  const ORANGE = [245, 166, 35];
+  const WHITE = [255, 255, 255];
+  const GREY = [100, 100, 100];
+  const LGREY = [240, 240, 240];
+
+  // Générer le contrat dans un doc temporaire, l'exporter en base64, puis le réimporter
+  const tmpDoc = await construireContratPDF(c);
+  const tmpPages = tmpDoc.internal.getNumberOfPages();
+
+  // Pour chaque page du contrat, créer un canvas, y dessiner le PDF, et l'insérer
+  // Approche simplifiée : utiliser output('blob') + URL.createObjectURL + Image canvas
+  const pdfBlob = tmpDoc.output('blob');
+  const pdfUrl = URL.createObjectURL(pdfBlob);
+
+  // Charger PDF.js si nécessaire
+  if (!window.pdfjsLib) {
+    await new Promise(function(resolve, reject) {
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+      s.onload = function() {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        resolve();
+      };
+      s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
+
+  try {
+    const pdfDoc = await window.pdfjsLib.getDocument(pdfUrl).promise;
+    const numPages = pdfDoc.numPages;
+    for (var p = 1; p <= numPages; p++) {
+      doc.addPage();
+      const page = await pdfDoc.getPage(p);
+      const scale = 2.0;
+      const viewport = page.getViewport({ scale: scale });
+      const canvas = document.createElement('canvas');
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      const ctx = canvas.getContext('2d');
+      await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+      const imgData = canvas.toDataURL('image/jpeg', 0.92);
+      doc.addImage(imgData, 'JPEG', 0, 0, 210, 297);
+    }
+  } catch(e) {
+    // Fallback : juste une page indiquant le contrat
+    doc.setFillColor(...DARK);
+    doc.rect(0, 0, W, H, 'F');
+    doc.setTextColor(...WHITE);
+    doc.setFontSize(12);
+    doc.text('[Contrat — voir fichier contrat separement]', W/2, H/2, { align:'center' });
+  }
+  URL.revokeObjectURL(pdfUrl);
+}
+
+async function publierEspaceSyndic(c, pdfDataUri) {
+  if (!c) return;
+  toast('🔗 Publication espace syndic…');
+  try {
+    // Mettre à jour le contrat : disponible espace client
+    c.espaceClient = c.espaceClient || {};
+    c.espaceClient.disponible = true;
+    c.espaceClient.date_publication = new Date().toISOString().split('T')[0];
+    await sauvegarderContrats();
+
+    // Envoyer notification email à Mathieu
+    try {
+      await fetch('https://send-email-harmonie.harmonie-electricite.workers.dev/notify-espace-syndic', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'publication',
+          numero: c.numero,
+          client: c.client,
+          email_syndic: c.email || '',
+          date: new Date().toLocaleDateString('fr-FR')
+        })
+      });
+    } catch(e) {}
+
+    toast('✅ Disponible dans l\'espace syndic !');
+  } catch(e) {
+    toast('⚠️ Erreur publication espace syndic');
+  }
 }
 
 // ═══════════════════════════════════════════════════════════

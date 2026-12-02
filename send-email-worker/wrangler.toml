@@ -1,0 +1,8 @@
+name = "send-email-harmonie"
+main = "index.js"
+compatibility_date = "2024-01-01"
+
+# Secrets à configurer avec wrangler secret put :
+#   GOOGLE_CLIENT_ID
+#   GOOGLE_CLIENT_SECRET
+#   MATHIEU_EMAIL          (destinataire notifications → mathieu@harmonie-electricite.com)
