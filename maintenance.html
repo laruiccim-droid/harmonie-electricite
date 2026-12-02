@@ -3687,7 +3687,7 @@ function filtrerClientsM(q) {
   const nouveau = '<div style="padding:8px 10px;cursor:pointer;font-size:13px;color:var(--accent);font-weight:700;" data-new="1">＋ Nouveau client « ' + esc(q) + ' »</div>';
   dd.innerHTML = filtered.map(function(c){
     const name = c.name || c.nom || '';
-    const addr = c.address || c.adresse || '';
+    const addr = c.addressIntervention || c.address || c.adresse || '';
     return '<div style="padding:8px 10px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.05);font-size:13px;" data-name="'+esc(name)+'" data-tel="'+esc(c.phone||c.tel||'')+'" data-email="'+esc(c.email||'')+'" data-addr="'+esc(addr)+'">'
       + '<div style="font-weight:600;">' + esc(name) + '</div>'
       + (addr ? '<div style="font-size:11px;color:var(--muted);">' + esc(addr) + '</div>' : '')
