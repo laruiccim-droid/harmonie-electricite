@@ -2799,28 +2799,17 @@ function nomFichierContrat(c) {
 // ═══════════════════════════════════════════════════════════
 let _sigContratCtx = null, _sigContratDrawing = false, _sigContratEmpty = true;
 
-function ouvrirSignatureContrat() {
+async function ouvrirSignatureContrat() {
   const c = currentContrat;
   if (!c) return;
-  showPage('signature');
-  setSigTab('ici', document.querySelector('#sig-tabs .mtab'));
-  // Pré-remplir
-  document.getElementById('sig-date').value = new Date().toISOString().split('T')[0];
-  document.getElementById('sig-nom').value = c.client || '';
-  document.getElementById('sig-lieu').value = '';
-  document.getElementById('sig-qualite').value = c.type_client === 'copro' ? 'Président du conseil syndical' : '';
-  // Afficher sig existante si déjà signé
-  const sigDiv = document.getElementById('sig-existante');
-  if (c.signature_client) {
-    document.getElementById('sig-existante-img').src = c.signature_client;
-    document.getElementById('sig-existante-info').textContent = (c.signe_par || '') + (c.signe_le ? ' — ' + formatDate(c.signe_le) : '');
-    sigDiv.style.display = '';
-  } else {
-    sigDiv.style.display = 'none';
+  // Générer le token si absent
+  if (!c.token_signature) {
+    c.token_signature = 'SIG_' + Date.now() + '_' + Math.random().toString(36).slice(2,9);
+    c.updatedAt = Date.now();
+    await sauvegarderContrats();
   }
-  // Vérifier si déjà signé à distance
-  if (c.token_signature) verifierSignatureDistante();
-  setTimeout(initSigContratCanvas, 50);
+  const url = 'https://laruiccim-droid.github.io/harmonie-electricite/signer.html?type=contrat&token=' + encodeURIComponent(c.token_signature);
+  window.open(url, '_blank');
 }
 
 function setSigTab(tab, btn) {
