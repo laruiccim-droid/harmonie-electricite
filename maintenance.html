@@ -3308,7 +3308,7 @@ async function _pageServicesNumeriques(doc, c) {
   const ORANGE = [185,148,62], DARK = [15,15,15], GREY = [100,100,100], WHITE = [255,255,255];
   function pdfTxt(s){ return (s||'').replace(/[^\x20-\x7E\xA0-\xFF]/g,'?'); }
 
-  doc.setFillColor(...DARK); doc.rect(0, 0, W, H, 'F');
+  doc.setFillColor(255,255,255); doc.rect(0, 0, W, H, 'F');
   doc.setFillColor(...ORANGE); doc.rect(0, 0, W, 2, 'F');
 
   // Titre
@@ -3324,7 +3324,7 @@ async function _pageServicesNumeriques(doc, c) {
   doc.setTextColor(...ORANGE); doc.setFont('helvetica','bold'); doc.setFontSize(13);
   doc.text('Votre espace en ligne', M+11, ys);
   ys += 8;
-  doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...WHITE);
+  doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...DARK);
   ['Accedez a tout moment a votre espace personnel securise sur notre site.',
    'Vous y retrouverez :',
    '   • L\'historique complet de vos interventions et visites d\'entretien',
@@ -3362,7 +3362,7 @@ async function _pageServicesNumeriques(doc, c) {
   // Explication à droite du QR
   doc.setTextColor(...ORANGE); doc.setFont('helvetica','bold'); doc.setFontSize(11);
   doc.text('Comment utiliser le QR code ?', M+42, qrY+8);
-  doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...WHITE);
+  doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...DARK);
   var yqr = qrY+16;
   ['1. Ouvrez l\'appareil photo de votre smartphone',
    '2. Pointez-le vers le QR code ci-contre',
@@ -3379,7 +3379,7 @@ async function _pageServicesNumeriques(doc, c) {
   doc.setTextColor(...ORANGE); doc.setFont('helvetica','bold'); doc.setFontSize(13);
   doc.text('Le principe de la maintenance preventive', M+11, ys);
   ys += 8;
-  doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...WHITE);
+  doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...DARK);
   ['Notre contrat d\'entretien repose sur une logique de maintenance preventive :',
    'intervenir regulierement pour eviter les pannes plutot que de les subir.',
    '',
@@ -3452,7 +3452,7 @@ async function _genererDossierBase64(c) {
 
   // ── PRÉSENTATION ──
   doc.addPage();
-  doc.setFillColor(...DARK); doc.rect(0, 0, W, H, 'F');
+  doc.setFillColor(255,255,255); doc.rect(0, 0, W, H, 'F');
   doc.setFillColor(...ORANGE); doc.rect(0, 0, W, 2, 'F');
   doc.setTextColor(...ORANGE); doc.setFont('helvetica','bold'); doc.setFontSize(16);
   doc.text('Qui sommes-nous ?', M, 22);
@@ -3460,7 +3460,7 @@ async function _genererDossierBase64(c) {
   function bloc(titre, lignes, startY) {
     doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(...ORANGE);
     doc.text(pdfTxt(titre), M, startY);
-    doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...WHITE);
+    doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...DARK);
     var y2 = startY + 7;
     (Array.isArray(lignes) ? lignes : [lignes]).forEach(function(l){ doc.text(pdfTxt(l), M+4, y2); y2 += 6; });
     return y2 + 4;
@@ -3497,15 +3497,15 @@ async function _genererDossierBase64(c) {
 
   // ── DERNIÈRE PAGE ──
   doc.addPage();
-  doc.setFillColor(...DARK); doc.rect(0, 0, W, H, 'F');
+  doc.setFillColor(255,255,255); doc.rect(0, 0, W, H, 'F');
   doc.setFillColor(...ORANGE); doc.rect(0, 0, W, 2, 'F');
   doc.setTextColor(...ORANGE); doc.setFont('helvetica','bold'); doc.setFontSize(14);
   doc.text('Contactez-nous', W/2, 30, {align:'center'});
   doc.setDrawColor(...ORANGE); doc.setLineWidth(0.3); doc.line(M+30, 34, W-M-30, 34);
-  doc.setFont('helvetica','normal'); doc.setFontSize(11); doc.setTextColor(...WHITE);
+  doc.setFont('helvetica','normal'); doc.setFontSize(11); doc.setTextColor(...DARK);
   var items = [['Telephone','06 31 13 47 01'],['Email','contact@harmonie-electricite.com'],['Site web','www.harmonie-electricite.com'],['Adresse','Yenne — 73170 Savoie'],['SIRET','89865467200014']];
   var yc = 48;
-  items.forEach(function(it){ doc.setFont('helvetica','bold'); doc.setTextColor(...ORANGE); doc.text(it[0]+' :', M+10, yc); doc.setFont('helvetica','normal'); doc.setTextColor(...WHITE); doc.text(it[1], M+55, yc); yc += 10; });
+  items.forEach(function(it){ doc.setFont('helvetica','bold'); doc.setTextColor(...ORANGE); doc.text(it[0]+' :', M+10, yc); doc.setFont('helvetica','normal'); doc.setTextColor(...DARK); doc.text(it[1], M+55, yc); yc += 10; });
   doc.setFontSize(9); doc.setTextColor(...GREY); doc.setFont('helvetica','italic');
   ['Harmonie Electrique — Entrepreneur individuel — SIRET 89865467200014','Code APE 4321A — Siege social : Yenne, 73170 Savoie — France'].forEach(function(m){ doc.text(m, W/2, H-34, {align:'center'}); });
 
