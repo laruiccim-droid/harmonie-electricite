@@ -947,13 +947,15 @@ async function sauvegarderContrats() {
 }
 
 async function chargerClients() {
-  if (!navigator.onLine) return; // Pas de clients hors ligne — recherche désactivée
+  if (!navigator.onLine) return;
   try {
     const r = await fetch(SUPA_URL + '/rest/v1/clients?select=id,payload', {
       headers: { 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + SUPA_KEY }
     });
+    console.log('[Clients] status:', r.status, r.ok);
     if (r.ok) {
       const rows = await r.json();
+      console.log('[Clients] rows reçus:', rows.length, rows[0] && Object.keys(rows[0]));
       CLIENTS_M = rows.map(function(row){
         const p = row.payload || {};
         return Object.assign({ id: row.id }, p, {
@@ -963,11 +965,14 @@ async function chargerClients() {
           address: p.addressIntervention || p.address || p.adresse || '',
         });
       });
-      // Cacher les clients en localStorage pour usage offline
+      console.log('[Clients] CLIENTS_M:', CLIENTS_M.length, 'exemple:', CLIENTS_M[0] && CLIENTS_M[0].name);
       localStorage.setItem('he_clients_cache', JSON.stringify(CLIENTS_M));
+    } else {
+      const errTxt = await r.text();
+      console.error('[Clients] erreur Supabase:', errTxt);
     }
   } catch(e) {
-    // Fallback cache
+    console.error('[Clients] exception:', e);
     try { CLIENTS_M = JSON.parse(localStorage.getItem('he_clients_cache') || '[]'); } catch(e2) {}
   }
 }
