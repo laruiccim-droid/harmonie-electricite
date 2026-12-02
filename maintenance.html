@@ -3704,7 +3704,10 @@ function filtrerClientsM(q) {
       document.getElementById('cf-client').value  = el.dataset.name;
       document.getElementById('cf-tel').value     = el.dataset.tel;
       document.getElementById('cf-email').value   = el.dataset.email;
-      document.getElementById('cf-adresse').value = el.dataset.addr;
+      if (el.dataset.addr) document.getElementById('cf-adresse').value = el.dataset.addr;
+      // Préremplir nom du site avec le nom du client si le champ est vide
+      const cfSite = document.getElementById('cf-site');
+      if (cfSite && !cfSite.value) cfSite.value = el.dataset.name;
       dd.style.display = 'none';
     };
   });
