@@ -902,8 +902,9 @@ async function sauvegarderContrats() {
       localStorage.setItem(MAINT_KEY, JSON.stringify(minimal));
       toast('📸 Photos locales allégées — connexion requise pour accès complet');
     } catch(e2) {
-      toast('⚠️ Stockage plein — données non sauvegardées localement');
-      console.warn('[Maintenance] localStorage plein:', e2);
+      // localStorage saturé → on vide le cache local (Supabase reste la source de vérité)
+      try { localStorage.removeItem(MAINT_KEY); } catch(_) {}
+      console.warn('[Maintenance] localStorage plein, cache local supprimé:', e2);
     }
   }
 
