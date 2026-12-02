@@ -2298,10 +2298,14 @@ function articlesContrat(c) {
 
   // Article 14 – Litiges
   let a14 = "Les parties recherchent en priorité une solution amiable.";
-  if (tc === 'particulier' || tc === 'copro') {
+  if (tc === 'particulier') {
     a14 += " Le Client consommateur peut recourir gratuitement au médiateur de la consommation : " + mediateur + ".";
   }
-  a14 += " Pour les clients professionnels, tout litige relève de la compétence exclusive des tribunaux de Chambéry.";
+  if (tc === 'professionnel' || tc === 'copro') {
+    a14 += " Tout litige relève de la compétence exclusive des tribunaux de Chambéry.";
+  } else {
+    a14 += " En cas d'échec de la médiation, le litige relève des tribunaux de Chambéry.";
+  }
   A.push(["Article 14 – Litiges", a14]);
 
   return A;
