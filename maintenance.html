@@ -2544,18 +2544,32 @@ async function construireContratPDF(c) {
   if (!c) c = currentContrat;
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-  const W = 210, M = 14, DARK = [30,30,30], ORANGE = [245,166,35], GREY = [110,110,110];
+  const W = 210, M = 14, DARK = [30,30,30], ORANGE = [185,148,62], GREY = [110,110,110];
   const eqs = equipementsDe(c);
   const tva = c.tva || 20;
   const estProp = c.statut === 'proposition';
   let y;
   function entete() {
-    doc.setFillColor(...ORANGE); doc.rect(0, 0, W, 18, 'F');
-    doc.setFontSize(13); doc.setFont('helvetica','bold'); doc.setTextColor(0,0,0);
-    doc.text('HARMONIE ÉLECTRICITÉ', M, 12);
-    doc.setFontSize(8); doc.setFont('helvetica','normal');
-    doc.text('225 Chemin des Bochets - 73170 Yenne  ·  06 31 13 47 01  ·  contact@harmonie-electricite.com', W-M, 12, {align:'right'});
-    y = 26;
+    // Barre dorée fine (3mm) en haut
+    doc.setFillColor(...ORANGE); doc.rect(0, 0, W, 3, 'F');
+    // Picto rond
+    try { doc.addImage(PICTO_HE_B64, 'PNG', M, 5, 26, 26); } catch(e) {}
+    // Wordmark
+    try { doc.addImage(LOGO_HE_B64, 'PNG', M + 30, 10, 52, 15); } catch(e) {
+      doc.setFontSize(13); doc.setFont('helvetica','bold'); doc.setTextColor(...DARK);
+      doc.text('HARMONIE ELECTRICITE', M + 30, 18);
+    }
+    // Coordonnées à droite
+    const MR = W - M;
+    doc.setFontSize(7); doc.setFont('helvetica','normal'); doc.setTextColor(...GREY);
+    doc.text('225 Chemin des Bochets', MR, 11, {align:'right'});
+    doc.text('73170 Yenne', MR, 17, {align:'right'});
+    doc.text('06 31 13 47 01', MR, 23, {align:'right'});
+    doc.text('contact@harmonie-electricite.com', MR, 29, {align:'right'});
+    // Ligne séparatrice dorée
+    doc.setDrawColor(...ORANGE); doc.setLineWidth(0.6); doc.line(M, 38.5, W - M, 38.5);
+    doc.setLineWidth(0.2);
+    y = 46;
   }
   function saut(h) { if (y + h > 280) { doc.addPage(); entete(); } }
   function titre(t) { saut(12); doc.setFontSize(10); doc.setFont('helvetica','bold'); doc.setTextColor(...DARK); doc.text(pdfTxt(t), M, y); y += 6; }
@@ -2970,7 +2984,7 @@ async function genererDossierSyndic() {
   // Créer le dossier complet
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const W = 210, H = 297, M = 14;
-  const ORANGE = [245, 166, 35];
+  const ORANGE = [185, 148, 62];
   const DARK   = [15, 15, 15];
   const GREY   = [100, 100, 100];
   const LGREY  = [240, 240, 240];
@@ -3196,7 +3210,7 @@ async function _injecterPagesContrat(doc, c) {
   // jsPDF ne supporte pas le merge natif, donc on récupère le contenu via getImageData
   const W = 210, H = 297, M = 14;
   const DARK = [15, 15, 15];
-  const ORANGE = [245, 166, 35];
+  const ORANGE = [185, 148, 62];
   const WHITE = [255, 255, 255];
   const GREY = [100, 100, 100];
   const LGREY = [240, 240, 240];
@@ -3373,7 +3387,7 @@ async function exporterRapportPDF() {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const W = 210, M = 14, MR = W - M;
-  const ORANGE = [245, 166, 35];
+  const ORANGE = [185, 148, 62];
   const DARK   = [15, 15, 15];
   const GREY   = [100, 100, 100];
   const LGREY  = [240, 240, 240];
@@ -3388,21 +3402,21 @@ async function exporterRapportPDF() {
   // ── EN-TÊTE ──────────────────────────────────────────────
   doc.setFillColor(10, 10, 10);
   doc.rect(0, 0, W, 40, 'F');
-  doc.setFillColor(180, 145, 60);
+  doc.setFillColor(...ORANGE);
   doc.rect(0, 39, W, 1.5, 'F');
 
   try { doc.addImage(PICTO_HE_B64, 'PNG', M, 4, 28, 28); } catch(e) {}
   try {
     doc.addImage(LOGO_HE_B64, 'PNG', M + 32, 10, 55, 16);
   } catch(e) {
-    doc.setTextColor(200, 165, 90);
+    doc.setTextColor(...ORANGE);
     doc.setFontSize(16); doc.setFont('helvetica', 'bold');
     doc.text('HARMONIE', M + 32, 20);
     doc.setFontSize(9);
     doc.text('ÉLECTRICITÉ', M + 32, 27);
   }
 
-  doc.setTextColor(180, 145, 60);
+  doc.setTextColor(...ORANGE);
   doc.setFontSize(7); doc.setFont('helvetica', 'normal');
   doc.text('Mathieu LARUICCI — Électricien artisan', M, 36);
 
@@ -3411,7 +3425,7 @@ async function exporterRapportPDF() {
   doc.text('06 31 13 47 01', MR, 18, { align:'right' });
   doc.text('contact@harmonie-electricite.com', MR, 24, { align:'right' });
   doc.text('www.harmonie-electricite.com', MR, 30, { align:'right' });
-  doc.setFontSize(6.5); doc.setTextColor(160, 130, 70);
+  doc.setFontSize(6.5); doc.setTextColor(...ORANGE);
   doc.text('Alarme · Vidéosurveillance · Contrôle d\'accès · Borne IRVE · Automatisme', MR, 36, { align:'right' });
 
   y = 46;
