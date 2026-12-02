@@ -90,26 +90,44 @@
   <div id="loading">⏳ Chargement…</div>
 
   <!-- ══════════════════════════════════════════════════════
-       ÉTAPE 1 — Préparation (tablette du technicien)
+       TABLETTE — QR code (généré automatiquement)
   ══════════════════════════════════════════════════════ -->
-  <div id="step-prepare" class="step">
+  <div id="step-qr" class="step">
+    <div class="qr-zone" style="padding:32px 20px;">
+      <div style="font-size:40px;margin-bottom:12px;">📱</div>
+      <h2 style="font-size:18px;margin-bottom:8px;">Contrat prêt à signer</h2>
+      <p class="sub" style="font-size:14px;margin-bottom:24px;line-height:1.6;">
+        Présentez ce QR code au client.<br>
+        <strong>Il le scanne avec son téléphone</strong><br>pour finaliser la signature.
+      </p>
+      <div id="qr-wrap" style="display:inline-block;padding:16px;background:#fff;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,0.12);margin-bottom:20px;"></div>
+      <p style="font-size:12px;color:var(--grey);margin-top:4px;">📷 Ouvrir l'appareil photo et pointer vers le QR code</p>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════
+       TÉLÉPHONE — Signature du client
+  ══════════════════════════════════════════════════════ -->
+  <div id="step-sign" class="step">
 
     <div class="card">
-      <div class="card-title" id="recap-title-p">Votre contrat</div>
-      <div class="row"><span class="lbl">N° contrat</span><span class="val" id="p-num">—</span></div>
-      <div class="row"><span class="lbl">Client</span><span class="val" id="p-client">—</span></div>
-      <div class="row"><span class="lbl">Date</span><span class="val" id="p-date">—</span></div>
-      <div class="row"><span class="lbl">Adresse</span><span class="val" id="p-adresse">—</span></div>
-      <div class="row"><span class="lbl">Équipement(s)</span><span class="val" id="p-motif">—</span></div>
-      <div class="row"><span class="lbl">Redevance</span><span class="val" id="p-tarif">—</span></div>
+      <div class="card-title">📄 Récapitulatif du contrat</div>
+      <div class="row"><span class="lbl">N° contrat</span><span class="val" id="s-num">—</span></div>
+      <div class="row"><span class="lbl">Client</span><span class="val" id="s-client">—</span></div>
+      <div class="row"><span class="lbl">Adresse</span><span class="val" id="s-adresse">—</span></div>
+      <div class="row"><span class="lbl">Équipement(s)</span><span class="val" id="s-motif">—</span></div>
+      <div class="row"><span class="lbl">Redevance</span><span class="val" id="s-tarif">—</span></div>
+      <div class="row"><span class="lbl">Date de début</span><span class="val" id="s-date">—</span></div>
     </div>
 
     <div class="card">
-      <div class="card-title">👤 Identité du signataire</div>
-      <label class="field-label" for="p-nom">Nom complet <span class="req">*</span></label>
-      <input id="p-nom" class="field" type="text" placeholder="Prénom NOM">
-      <label class="field-label" for="p-qualite">Qualité / fonction</label>
-      <input id="p-qualite" class="field" type="text" placeholder="ex : Président du conseil syndical">
+      <div class="card-title">👤 Votre identité <span class="req">*</span></div>
+      <label class="field-label" for="s-prenom">Prénom <span class="req">*</span></label>
+      <input id="s-prenom" class="field" type="text" placeholder="Prénom">
+      <label class="field-label" for="s-nom">Nom <span class="req">*</span></label>
+      <input id="s-nom" class="field" type="text" placeholder="NOM">
+      <label class="field-label" for="s-qualite">Qualité / Fonction <span class="req">*</span></label>
+      <input id="s-qualite" class="field" type="text" placeholder="ex : Président du conseil syndical">
     </div>
 
     <div class="card">
@@ -128,48 +146,13 @@
       <input id="t-cam" type="file" accept="image/*" capture="environment" style="display:none;" onchange="loadTampon(this)">
     </div>
 
-    <button class="btn btn-gold" id="btn-gen-qr" onclick="genererQR()">📱 Valider et générer le QR code</button>
-  </div>
-
-  <!-- ══════════════════════════════════════════════════════
-       QR CODE + LIEN (tablette du technicien)
-  ══════════════════════════════════════════════════════ -->
-  <div id="step-qr" class="step">
-    <div class="qr-zone">
-      <h2>✅ Prêt à signer</h2>
-      <p class="sub">Présentez ce QR code au client.<br>Il le scanne avec son téléphone pour signer.</p>
-      <canvas id="qr-canvas" width="220" height="220"></canvas>
-      <div class="qr-hint">📱 Le client ouvre son appareil photo et pointe vers le QR code</div>
-      <div class="lien-box">
-        <input id="lien-sig" class="lien-input" type="text" readonly>
-        <button class="btn-sm btn-sm-grey" onclick="copierLien()">📋 Copier</button>
-      </div>
-      <button class="btn btn-grey" onclick="retourPrep()">← Modifier</button>
-    </div>
-  </div>
-
-  <!-- ══════════════════════════════════════════════════════
-       ÉTAPE 2 — Signature (téléphone du client)
-  ══════════════════════════════════════════════════════ -->
-  <div id="step-sign" class="step">
-
-    <div class="card">
-      <div class="card-title">Votre contrat</div>
-      <div class="row"><span class="lbl">N° contrat</span><span class="val" id="s-num">—</span></div>
-      <div class="row"><span class="lbl">Client</span><span class="val" id="s-client">—</span></div>
-      <div class="row"><span class="lbl">Date</span><span class="val" id="s-date">—</span></div>
-      <div class="row"><span class="lbl">Adresse</span><span class="val" id="s-adresse">—</span></div>
-      <div class="row"><span class="lbl">Équipement(s)</span><span class="val" id="s-motif">—</span></div>
-      <div class="row"><span class="lbl">Redevance</span><span class="val" id="s-tarif">—</span></div>
+    <div class="lu">
+      <input type="checkbox" id="cb-lu">
+      <label for="cb-lu">J'ai <strong>lu et approuvé</strong> l'intégralité du contrat d'entretien N°<span id="s-nnum">—</span> et j'en accepte les conditions générales et particulières.</label>
     </div>
 
     <div class="card">
-      <div class="card-title">👤 Signataire</div>
-      <div id="s-identite" style="font-size:14px;font-weight:600;color:var(--dark);line-height:1.6;"></div>
-    </div>
-
-    <div class="card">
-      <div class="card-title">✍️ Votre signature</div>
+      <div class="card-title">✍️ Signature <span class="req">*</span></div>
       <p style="font-size:12px;color:var(--grey);margin-bottom:12px;">Signez ci-dessous avec votre doigt.</p>
       <div class="sig-wrap">
         <canvas id="sig-canvas" height="200"></canvas>
@@ -180,13 +163,7 @@
       </div>
     </div>
 
-    <div class="lu">
-      <input type="checkbox" id="cb-lu">
-      <label for="cb-lu">J'ai <strong>lu et approuvé</strong> l'intégralité du contrat d'entretien et j'en accepte les conditions générales et particulières.</label>
-    </div>
-
     <button class="btn btn-gold" id="btn-valider" onclick="validerContrat()">✅ Valider et signer</button>
-    <p class="notice">En signant, vous acceptez le contrat N°<span id="s-nnum">—</span>.<br><span id="s-ndate">—</span></p>
 
   </div>
 
@@ -260,15 +237,15 @@ function typeLabel(t){var L={barriere:'Barrière levante motorisée',portail_mot
 function $(id){return document.getElementById(id);}
 function set(id,v){var e=$(id);if(e)e.textContent=v;}
 function setH(id,v){var e=$(id);if(e)e.innerHTML=v;}
-function showStep(id){['step-prepare','step-qr','step-sign','step-bon'].forEach(function(s){$(s).classList.remove('on');});$(id).classList.add('on');$('loading').style.display='none';}
+function showStep(id){['step-qr','step-sign','step-bon'].forEach(function(s){var e=$(s);if(e)e.classList.remove('on');});$(id).classList.add('on');$('loading').style.display='none';}
 function showError(msg){$('loading').style.display='none';set('msg-error-text',msg);$('msg-error').style.display='block';}
-function showSuccess(msg){$('loading').style.display='none';['step-prepare','step-qr','step-sign','step-bon'].forEach(function(s){var e=$(s);if(e)e.classList.remove('on');});if(msg)setH('msg-success-text',msg);$('msg-success').style.display='block';}
+function showSuccess(msg){$('loading').style.display='none';['step-qr','step-sign','step-bon'].forEach(function(s){var e=$(s);if(e)e.classList.remove('on');});if(msg)setH('msg-success-text',msg);$('msg-success').style.display='block';}
 
 // ── Init ──────────────────────────────────────────────────────────────────────
 async function init(){
   if(!token){showError('Lien de signature manquant.');return;}
   if(mode==='contrat'){
-    $('hdr-sub').textContent=step==='sign'?'Signature du contrat':'Préparation contrat — Harmonie Électricité';
+    $('hdr-sub').textContent=step==='sign'?'Signature du contrat':'Contrat — Harmonie Électricité';
     await initContrat();
   } else {
     $('hdr-sub').textContent='Signature du bon d\'intervention';
@@ -283,47 +260,55 @@ async function initContrat(){
     if(rs.ok){var r=await rs.json();if(r&&r[0]&&r[0].payload&&r[0].payload.signe){showSuccess('Votre contrat a déjà été signé. Merci !');return;}}
   }catch(e){}
 
-  try{
-    var r=await fetch(SUPA_URL+'/rest/v1/notes?id=eq.'+encodeURIComponent(MAINT_KEY),{headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY}});
-    if(!r.ok){showError('Impossible de charger le contrat.');return;}
-    var rows=await r.json();
-    if(!rows||!rows[0]||!rows[0].payload){showError('Contrat introuvable.');return;}
-    var contrats=rows[0].payload.contrats||[];
-    var found=null;
-    for(var i=0;i<contrats.length;i++){if(contrats[i].token_signature===token){found=contrats[i];break;}}
-    if(!found){showError('Ce lien de signature est invalide ou a expiré.');return;}
-    contratData=found;
-
-    var eqLabels=(found.equipements||[]).map(function(e){return typeLabel(e.type)+(e.emplacement?' ('+e.emplacement+')':'');}).join(', ')||typeLabel(found.type_eq||'autre');
-    var tarifStr=found.tarif?found.tarif.toFixed(2)+' € HT/an ('+(found.tva||20)+'% TVA)':'—';
-
-    if(step==='sign'){
-      // Téléphone client
-      var prep=null;
-      try{var rp=await fetch(SUPA_URL+'/rest/v1/notes?id=eq.'+encodeURIComponent('sig_prep_'+token),{headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY}});if(rp.ok){var pr=await rp.json();if(pr&&pr[0])prep=pr[0].payload;}}catch(e){}
-
-      set('s-num',found.numero||'—');set('s-client',found.client||'—');
-      set('s-date',new Date().toLocaleDateString('fr-FR'));
-      set('s-adresse',found.site||found.adresse||'—');
-      set('s-motif',eqLabels);set('s-tarif',tarifStr);
-      set('s-nnum',found.numero||'—');
-      set('s-ndate',new Date().toLocaleString('fr-FR'));
-      var nom=prep&&prep.nom?prep.nom:(found.client||'');
-      var qual=prep&&prep.qualite?prep.qualite:'';
-      $('s-identite').textContent=nom+(qual?' — '+qual:'');
-      showStep('step-sign');
-      initCanvasSign();
-    } else {
-      // Tablette technicien
-      set('p-num',found.numero||'—');set('p-client',found.client||'—');
-      set('p-date',new Date().toLocaleDateString('fr-FR'));
-      set('p-adresse',found.site||found.adresse||'—');
-      set('p-motif',eqLabels);set('p-tarif',tarifStr);
-      $('p-nom').value=found.client||'';
-      $('p-qualite').value=found.type_client==='copro'?'Président du conseil syndical':'';
-      showStep('step-prepare');
+  if(step==='sign'){
+    // ── MODE TÉLÉPHONE : récupère données depuis Supabase ──────────────────
+    try{
+      var rc=await fetch(SUPA_URL+'/rest/v1/notes?id=eq.'+encodeURIComponent('contrat_data_'+token),{headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY}});
+      if(rc.ok){var rows=await rc.json();if(rows&&rows[0]&&rows[0].payload){contratData=rows[0].payload;}}
+    }catch(e){}
+    // Fallback : chercher dans le localStorage (même domaine)
+    if(!contratData){
+      try{
+        var stored=JSON.parse(localStorage.getItem(MAINT_KEY)||'{}');
+        var contrats=(stored.contrats||[]);
+        for(var i=0;i<contrats.length;i++){if(contrats[i].token_signature===token){contratData=contrats[i];break;}}
+      }catch(e){}
     }
-  }catch(e){showError('Erreur réseau. Vérifiez votre connexion.');}
+    var d=contratData||{};
+    set('s-num',d.numero||'—');
+    set('s-client',d.client||'—');
+    set('s-adresse',d.adresse||d.site||'—');
+    set('s-motif',d.equipements||'—');
+    set('s-tarif',d.tarif||'—');
+    set('s-date',d.dateDebut||'—');
+    set('s-nnum',d.numero||'—');
+    showStep('step-sign');
+    initCanvasSign();
+
+  } else {
+    // ── MODE TABLETTE : affiche QR code directement ───────────────────────
+    // Les données ont déjà été stockées par maintenance.html
+    var base=window.location.href.split('?')[0];
+    var signUrl=base+'?type=contrat&token='+encodeURIComponent(token)+'&step=sign';
+    showStep('step-qr');
+    afficherQR(signUrl);
+  }
+}
+
+function afficherQR(url){
+  var wrap=$('qr-wrap');
+  if(!wrap)return;
+  wrap.innerHTML='';
+  if(typeof QRCode!=='undefined'){
+    // qrcodejs API : new QRCode(element, options)
+    new QRCode(wrap,{text:url,width:220,height:220,colorDark:'#111111',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.H});
+  } else {
+    // Fallback : image externe
+    var img=document.createElement('img');
+    img.src='https://api.qrserver.com/v1/create-qr-code/?size=220x220&data='+encodeURIComponent(url);
+    img.alt='QR Code';img.style.cssText='width:220px;height:220px;display:block;border-radius:4px;';
+    wrap.appendChild(img);
+  }
 }
 
 async function initBon(){
@@ -362,56 +347,6 @@ function delTampon(){
   $('t-file').value='';$('t-cam').value='';
 }
 
-// ── QR code ──────────────────────────────────────────────────────────────────
-async function genererQR(){
-  var nom=($('p-nom').value||'').trim();
-  if(!nom){alert('Veuillez renseigner le nom du signataire.');$('p-nom').focus();return;}
-  if(!tamponData){alert('Le tampon est obligatoire. Ajoutez une photo ou importez une image.');return;}
-  var qualite=($('p-qualite').value||'').trim();
-  var btn=$('btn-gen-qr');btn.disabled=true;btn.textContent='⏳ Enregistrement…';
-
-  var prepPayload={
-    nom:nom,qualite:qualite,tampon:tamponData,
-    clientEmail:contratData?contratData.email||'':'',
-    createdAt:new Date().toISOString()
-  };
-  try{
-    await fetch(SUPA_URL+'/rest/v1/notes',{
-      method:'POST',
-      headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'},
-      body:JSON.stringify({id:'sig_prep_'+token,payload:prepPayload})
-    });
-  }catch(e){btn.disabled=false;btn.textContent='📱 Valider et générer le QR code';alert('Erreur réseau. Vérifiez votre connexion.');return;}
-
-  var base=window.location.href.split('?')[0];
-  var signUrl=base+'?type=contrat&token='+encodeURIComponent(token)+'&step=sign';
-  $('lien-sig').value=signUrl;
-
-  showStep('step-qr');
-
-  // Générer le QR code
-  var canvas=$('qr-canvas');
-  if(typeof QRCode!=='undefined'){
-    QRCode.toCanvas(canvas,signUrl,{width:220,margin:2,color:{dark:'#111111',light:'#ffffff'}},function(err){if(err)console.error(err);});
-  } else {
-    // Fallback image
-    var img=document.createElement('img');
-    img.src='https://api.qrserver.com/v1/create-qr-code/?size=220x220&data='+encodeURIComponent(signUrl);
-    img.alt='QR Code';img.style.cssText='width:220px;height:220px;display:block;margin:0 auto;border-radius:8px;';
-    canvas.replaceWith(img);
-  }
-}
-
-function copierLien(){
-  var val=$('lien-sig').value;
-  if(navigator.clipboard){navigator.clipboard.writeText(val).then(function(){alert('Lien copié !');});}
-  else{var el=document.createElement('textarea');el.value=val;document.body.appendChild(el);el.select();document.execCommand('copy');document.body.removeChild(el);alert('Lien copié !');}
-}
-
-function retourPrep(){
-  var btn=$('btn-gen-qr');btn.disabled=false;btn.textContent='📱 Valider et générer le QR code';
-  showStep('step-prepare');
-}
 
 // ── Canvas signature (contrat) ───────────────────────────────────────────────
 function initCanvasSign(){
@@ -441,22 +376,34 @@ function effacerBon(){var c=$('bon-canvas');ctxBon.fillStyle='#fff';ctxBon.fillR
 
 // ── Validation contrat ────────────────────────────────────────────────────────
 async function validerContrat(){
-  if(!hasSigned){alert('Veuillez signer avant de valider.');return;}
+  var prenom=($('s-prenom').value||'').trim();
+  var nom=($('s-nom').value||'').trim();
+  var qualite=($('s-qualite').value||'').trim();
+  if(!prenom||!nom){alert('Veuillez renseigner votre prénom et nom.');return;}
+  if(!qualite){alert('Veuillez renseigner votre qualité / fonction.');return;}
+  if(!tamponData){alert('Le tampon est obligatoire. Ajoutez une photo ou importez une image.');return;}
   if(!$('cb-lu').checked){alert('Veuillez cocher "Lu et approuvé" pour confirmer la lecture du contrat.');$('cb-lu').focus();return;}
+  if(!hasSigned){alert('Veuillez signer avant de valider.');return;}
 
   var sigData=$('sig-canvas').toDataURL('image/png');
   var btn=$('btn-valider');btn.disabled=true;btn.textContent='⏳ Envoi…';
 
-  // Récupérer les données prep (nom, tampon, email client)
-  var nom='',qualite='',tampon=null,clientEmail='';
-  try{
-    var rp=await fetch(SUPA_URL+'/rest/v1/notes?id=eq.'+encodeURIComponent('sig_prep_'+token),{headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY}});
-    if(rp.ok){var pr=await rp.json();if(pr&&pr[0]){nom=pr[0].payload.nom||'';qualite=pr[0].payload.qualite||'';tampon=pr[0].payload.tampon||null;clientEmail=pr[0].payload.clientEmail||'';}}
-  }catch(e){}
+  var nomComplet=prenom+' '+nom;
+  var clientEmail=(contratData&&contratData.email)||'';
 
-  var dateStr=new Date().toLocaleDateString('fr-FR');
-  var sigPayload={signe:true,signature:sigData,nom:nom,qualite:qualite,date:dateStr,numero:contratData?contratData.numero:'',client:contratData?contratData.client:'',token:token,lu_approuve:true};
-  if(tampon)sigPayload.tampon=tampon;
+  var now=new Date();
+  var dateStr=now.toLocaleDateString('fr-FR');
+  var dateHeure=dateStr+' à '+now.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+
+  var sigPayload={
+    signe:true,signature:sigData,
+    prenom:prenom,nom:nom,nomComplet:nomComplet,qualite:qualite,
+    tampon:tamponData,
+    date:dateStr,dateHeure:dateHeure,
+    numero:contratData?contratData.numero:'',
+    client:contratData?contratData.client:'',
+    token:token,lu_approuve:true
+  };
 
   try{
     var r=await fetch(SUPA_URL+'/rest/v1/notes',{
@@ -470,28 +417,28 @@ async function validerContrat(){
   // ── Génération du PDF signé ────────────────────────────────────────────────
   var pdfBase64 = null;
   try{
-    var now = new Date();
-    var dateHeure = now.toLocaleDateString('fr-FR') + ' à ' + now.toLocaleTimeString('fr-FR', {hour:'2-digit',minute:'2-digit'});
     pdfBase64 = await genererPDFContratSigne({
       contrat: contratData,
-      nom: nom,
+      nom: nomComplet,
       qualite: qualite,
-      tamponClient: tampon,
+      tamponClient: tamponData,
       sigClient: sigData,
       dateHeure: dateHeure
     });
   }catch(e){console.warn('PDF generation failed',e);}
 
-  // Notification à Harmonie + email de confirmation au client avec PDF
+  // Notification à Harmonie + email de confirmation au client avec PDF + notification facture
   try{
     var notifPayload={
       type:'contrat',
       numero:contratData?contratData.numero:token,
       client:contratData?contratData.client:'—',
-      signataire:nom+(qualite?' ('+qualite+')':''),
+      signataire:nomComplet+(qualite?' ('+qualite+')':''),
       date:dateStr,
+      dateHeure:dateHeure,
       token:token,
-      clientEmail:clientEmail
+      clientEmail:clientEmail,
+      notifierFacture:true
     };
     if(pdfBase64) notifPayload.pdfBase64 = pdfBase64;
     await fetch(WORKER_URL+'/notify-signature',{
@@ -565,10 +512,6 @@ async function genererPDFContratSigne(opts){
   doc.text('PRESTATAIRE',xPrest+boxW/2,y+5,{align:'center'});
   doc.setFont('helvetica','normal').setFontSize(8).setTextColor(80,80,80);
   doc.text('Harmonie Électricité',xPrest+boxW/2,y+10,{align:'center'});
-
-  // Date/heure automatique au-dessus de la signature prestataire
-  doc.setFontSize(7).setTextColor(100,100,100);
-  doc.text('Signé le '+opts.dateHeure,xPrest+boxW/2,y+15,{align:'center'});
 
   // Tampon + signature HE superposés (tampon en dessous, signature au-dessus)
   var imgY=y+16, imgH=28, imgW=boxW-10, imgX=xPrest+5;
