@@ -939,7 +939,7 @@ const REGLAGES_DEFAUT = {
   minimum: 250,       // € HT
   degressi: 10,       // % à partir du 3ème équipement
   r_tournee: 50,      // % réduction tournée (non utilisé dans le prix proposé)
-  assureur: '', police: '', mediateur: '',
+  assureur: '', police: '', mediateur: '', texte_l215: '',
   types: JSON.parse(JSON.stringify(EQ_CDC_DEFAUT)),
   zones: JSON.parse(JSON.stringify(ZONES_CDC)),
 };
@@ -2142,37 +2142,168 @@ async function imgEnDataUrl(p) {
   } catch(e) { return null; }
 }
 
+// Textes Article 4 spécifiques par type (issus des modèles Word)
+const ART4_COMMUN = "Nettoyage, graissage et lubrification des éléments mobiles, réglages nécessaires, puis contrôle des organes suivants :\n"
+  + "– Dispositifs de sécurité des personnes : cellules photoélectriques, bords sensibles / barres palpeuses, détection d'obstacle et limiteur d'effort (essai d'inversion de mouvement)\n"
+  + "– Débrayage manuel : fonctionnement et accessibilité de la manœuvre de secours\n"
+  + "– Signalisation : feu clignotant, éclairage de zone, marquages éventuels\n"
+  + "– Organes de commande : boutons, contacts à clé, télécommandes, lecteurs de badges, interphone ou contrôle d'accès associé\n"
+  + "– Motorisation et armoire de commande : alimentation, fins de course, réglages de vitesse et de force, batterie de secours le cas échéant\n"
+  + "– Fixations et ancrages de l'ensemble des éléments\n";
+const ART4_SPECIFIQUE = {
+  barriere:
+    "– Lisse : état, fixation, bandes réfléchissantes, embout souple, support d'appui\n"
+    + "– Équilibrage : ressort(s) d'équilibrage et réglage de la lisse\n"
+    + "– Détection véhicules : boucles magnétiques et détecteurs, cellules de passage\n"
+    + "– Fût et capot : état, étanchéité, fermeture",
+  portail_motorise:
+    "– Portail coulissant : crémaillère et pignon, rail au sol, galets de guidage, butées mécaniques de fin de course, absence de risque de cisaillement et d'écrasement\n"
+    + "– Portail battant : gonds et pivots, bras articulés ou vérins, butées au sol et arrêts de vantaux, serrure / ventouse électrique, zones de coincement côté gonds\n"
+    + "– Vantail : état général, rectitude, jeu, fixation des remplissages",
+  porte_garage_indiv:
+    "– Tablier : panneaux, lames ou vantaux, état général et fixations\n"
+    + "– Guidage : rails, galets, coulisses, axes\n"
+    + "– Équilibrage : ressorts, câbles, tambours, dispositifs parachute / anti-chute\n"
+    + "– Aire de débattement : éclairage, marquage au sol",
+  porte_garage_coll:
+    "– Tablier : panneaux, lames ou vantaux, état général et fixations\n"
+    + "– Guidage : rails, galets, coulisses, axes\n"
+    + "– Équilibrage : ressorts, câbles, tambours, dispositifs parachute / anti-chute\n"
+    + "– Aire de débattement : feu orange clignotant visible des deux côtés, éclairage, marquage au sol",
+  porte_garage_coll_gt:
+    "– Tablier : panneaux, lames ou vantaux, état général et fixations\n"
+    + "– Guidage : rails, galets, coulisses, axes (charge maximale vérifiée)\n"
+    + "– Équilibrage : ressorts, câbles, tambours, dispositifs parachute / anti-chute\n"
+    + "– Aire de débattement : feu orange clignotant visible des deux côtés, éclairage, marquage au sol\n"
+    + "– Compteur de manœuvres : relevé et comparaison avec le seuil de remplacement préconisé",
+};
+// Legacy mappings
+ART4_SPECIFIQUE.portail_coulissant = ART4_SPECIFIQUE.portail_motorise;
+ART4_SPECIFIQUE.portail_battant    = ART4_SPECIFIQUE.portail_motorise;
+ART4_SPECIFIQUE.porte_garage       = ART4_SPECIFIQUE.porte_garage_indiv;
+
+function art4Pour(type) {
+  return ART4_COMMUN + (ART4_SPECIFIQUE[type] || '') + "\nLa visite se termine par un essai de fonctionnement complet de l'installation, y compris un test d'inversion du mouvement sur obstacle.";
+}
+
 function articlesContrat(c) {
   const eqs = equipementsDe(c);
-  const nbV = c.nb_visites || 2;
   const tc = c.type_client || 'particulier';
-  const garageCollectif = eqs.some(function(e){ return e.type === 'porte_garage' && e.usage === 'habitation_collective'; });
+  const tva = c.tva || 20;
+  const ht = Number(c.tarif || 0);
+  const ttc = ht * (1 + tva / 100);
+  const garageHabColl = eqs.some(function(e){
+    return (e.type === 'porte_garage_coll' || e.type === 'porte_garage_coll_gt' || e.type === 'porte_garage')
+      && (e.usage === 'habitation_collective');
+  });
+  const rcAssureur = (REGLAGES.assureur || '…') + (REGLAGES.police ? ', police n° ' + REGLAGES.police : '');
+  const mediateur  = REGLAGES.mediateur || '[coordonnées du médiateur à renseigner dans Réglages]';
   const A = [];
-  A.push(['Article 1 - Objet', "Le présent contrat a pour objet l'entretien préventif périodique des équipements motorisés désignés au tableau ci-dessus, installés sur le site du CLIENT, afin d'en maintenir le bon fonctionnement et la sécurité des usagers."]);
-  A.push(['Article 2 - Équipements couverts', "Seuls les équipements listés au présent contrat sont couverts. Tout équipement supplémentaire fera l'objet d'un avenant."]);
-  A.push(['Article 3 - Visites préventives', 'Le PRESTATAIRE effectue ' + nbV + " visite(s) d'entretien par an, réparties sur l'année, du lundi au vendredi de 8h30 à 18h. Les dates sont convenues à l'avance avec le CLIENT. Tous les équipements du site sont contrôlés lors d'un même passage."]);
-  A.push(['Article 4 - Opérations réalisées', "À chaque visite : contrôles listés en annexe pour chaque type d'équipement, nettoyage, lubrification, réglages, essais des dispositifs de sécurité, puis mise à jour du livret d'entretien et remise d'un rapport de visite."]);
-  A.push(['Article 5 - Prestations non comprises', "Ne sont pas compris et font l'objet d'un devis préalable : les dépannages hors visite, le déplacement correspondant, la main-d'oeuvre hors visite, les pièces détachées, les modifications, mises en conformité et les dégâts dus au vandalisme, à un choc, à une mauvaise utilisation ou aux intempéries."
-    + (garageCollectif ? " Pour les portes de garage de bâtiments d'habitation, le remplacement des pièces constituant les systèmes de sécurité relève de l'entretien réglementaire (arrêté du 12 novembre 1990) : il est réalisé sur devis accepté par le CLIENT." : '')]);
-  const remiseLabel = (c.remise_depannage && c.remise_type && c.remise_type !== 'aucune')
-    ? ' Une remise de ' + c.remise_depannage + ' % est appliquée sur '
-      + (c.remise_type === 'mo' ? "la main-d'œuvre" : 'le déplacement') + ' des dépannages hors visite.'
-    : '';
-  A.push(['Article 6 - Dépannages', "Le CLIENT sous contrat bénéficie d'une priorité d'intervention en cas de panne, aux heures ouvrées." + remiseLabel]);
-  const dp = c.detail_prix || {};
-  const zoneStr = dp.zone ? ' (Zone ' + dp.zone.id + ' — ' + dp.zone.label + ')' : '';
-  A.push(['Article 7 - Prix et révision', 'Le prix annuel est fixé à ' + Number(c.tarif || 0).toFixed(2) + ' EUR HT' + zoneStr + ', soit ' + (Number(c.tarif || 0) * (1 + (c.tva || 20) / 100)).toFixed(2) + ' EUR TTC (TVA ' + (c.tva || 20) + " %). Il peut être révisé à chaque échéance selon l'évolution de l'indice BT01, le CLIENT en étant informé au moins 2 mois avant l'échéance."
-    + ((c.tva || 20) == 10 ? " Le taux réduit de 10 % est appliqué sur attestation du CLIENT certifiant que les locaux sont à usage d'habitation et achevés depuis plus de 2 ans." : '')]);
-  A.push(['Article 8 - Facturation et paiement', "Le prix est facturé annuellement à la date de prise d'effet, payable à 30 jours. Tout retard entraîne des pénalités au taux légal et, pour les professionnels, l'indemnité forfaitaire de 40 EUR pour frais de recouvrement."]);
-  A.push(['Article 9 - Durée', "Le contrat prend effet à la date de signature pour une durée d'un an. Il est reconduit tacitement par périodes d'un an, sauf résiliation par lettre recommandée avec accusé de réception au moins 1 mois avant l'échéance."]);
-  A.push(['Article 10 - Obligations du CLIENT', "Le CLIENT garantit l'accès aux équipements lors des visites, signale sans délai toute anomalie et met l'installation hors service en cas de dysfonctionnement présentant un risque pour les usagers. Il s'interdit toute intervention par un tiers non qualifié."]);
-  A.push(['Article 11 - Obligations du PRESTATAIRE', "Le PRESTATAIRE exécute les visites selon les règles de l'art, signale par écrit les anomalies constatées et préconise les travaux nécessaires à la sécurité des usagers."]);
-  A.push(['Article 12 - Responsabilité et assurance', "Le PRESTATAIRE est titulaire d'une assurance responsabilité civile professionnelle. Il ne saurait être tenu responsable des conséquences d'un défaut signalé et non traité par le CLIENT."]);
-  A.push(['Article 13 - Suspension et résiliation', "En cas de non-paiement après mise en demeure restée sans effet pendant 15 jours, le PRESTATAIRE peut suspendre ses prestations. Les cas de force majeure suspendent les obligations des parties pendant leur durée."]);
-  let a14 = "Tout litige sera porté devant les juridictions compétentes, après recherche d'une solution amiable.";
-  if (tc === 'particulier') a14 += " Le CLIENT consommateur dispose d'un délai de rétractation de 14 jours à compter de la signature (formulaire en annexe) et peut recourir gratuitement au médiateur de la consommation.";
-  if (tc === 'particulier' || tc === 'copro') a14 += " Conformément à l'article L.215-1 du Code de la consommation, le PRESTATAIRE informe le CLIENT par écrit, au plus tôt 3 mois et au plus tard 1 mois avant le terme, de sa faculté de ne pas reconduire le contrat. À défaut, le CLIENT peut résilier le contrat gratuitement à tout moment à compter de la date de reconduction.";
-  A.push(['Article 14 - Litiges et dispositions légales', a14]);
+
+  // Article 1 – Objet
+  A.push(["Article 1 – Objet du contrat",
+    "Le présent contrat a pour objet l'entretien préventif de l'équipement décrit à l'article 2, afin d'en maintenir le bon fonctionnement dans des conditions normales de sécurité.\n"
+    + "Il comprend uniquement les visites d'entretien et les opérations décrites aux articles 3 et 4. Les dépannages, réparations, pièces détachées et interventions hors visites ne sont pas compris : ils sont facturés en supplément dans les conditions de l'article 6.\n"
+    + "Le présent contrat permet au Client de justifier de l'entretien périodique de son installation lorsque celui-ci est imposé par la réglementation, notamment pour les équipements situés dans des bâtiments d'habitation collectifs ou sur des lieux de travail."]);
+
+  // Article 2 – Équipement concerné (un bloc par équipement)
+  eqs.forEach(function(e, i) {
+    const titre2 = eqs.length > 1 ? 'Article 2.' + (i+1) + ' – Équipement ' + (i+1) : 'Article 2 – Équipement concerné';
+    const infos = [typeLabel(e.type)];
+    if (e.emplacement) infos.push('Emplacement : ' + e.emplacement);
+    if (e.marque || e.modele) infos.push('Motorisation : ' + [e.marque, e.modele].filter(Boolean).join(' / '));
+    if (e.serie) infos.push('N° de série : ' + e.serie);
+    if (e.annee) infos.push('Année de pose : ' + e.annee);
+    if (e.accessoires && e.accessoires.length) infos.push('Équipements associés : ' + e.accessoires.join(', '));
+    A.push([titre2, infos.join('\n')]);
+  });
+
+  // Article 3 – Visites
+  A.push(["Article 3 – Visites d'entretien",
+    "L'installation bénéficie de deux visites d'entretien par an, espacées d'environ six mois. Elles sont réalisées les jours ouvrés, du lundi au vendredi de 8h30 à 18h, à une date convenue à l'avance avec le Client.\n"
+    + "Chaque visite est consignée dans le livret d'entretien de l'installation, conservé par le Client et tenu à disposition sur site. Un compte rendu de visite est également transmis au Client par e-mail. Un avis de passage lui est adressé quelques jours avant chaque visite."]);
+
+  // Article 4 – Opérations (un bloc par type unique)
+  const typesUniques = eqs.map(function(e){ return e.type; }).filter(function(t, i, a){ return a.indexOf(t) === i; });
+  typesUniques.forEach(function(t, i) {
+    const titre4 = typesUniques.length > 1 ? 'Article 4.' + (i+1) + ' – Opérations réalisées – ' + typeLabel(t) : 'Article 4 – Opérations réalisées à chaque visite';
+    A.push([titre4, art4Pour(t)]);
+  });
+
+  // Article 5 – Anomalies
+  A.push(["Article 5 – Anomalies constatées",
+    "Si une anomalie est constatée lors d'une visite, le Prestataire la mentionne sur le livret et le compte rendu, et remet au Client un devis de remise en état.\n"
+    + "Si l'anomalie compromet la sécurité des usagers, le Prestataire en informe immédiatement le Client et peut mettre l'installation hors service (passage en mode manuel ou condamnation de l'automatisme) dans l'attente de la réparation. La décision de faire réaliser les travaux appartient au Client, qui reste responsable de l'usage de l'installation dans l'intervalle."]);
+
+  // Article 6 – Prestations non comprises
+  let a6 = "Sont facturés en supplément, selon le tarif du Prestataire en vigueur au jour de l'intervention et après acceptation d'un devis (sauf mise en sécurité urgente et petites fournitures prévues ci-dessous) :\n"
+    + "– les dépannages en dehors des visites prévues, et les déplacements correspondants\n"
+    + "– les pièces détachées et la main-d'œuvre de remplacement, y compris les pièces d'usure\n"
+    + "– les réparations consécutives à un choc, un acte de vandalisme, une mauvaise utilisation, un défaut d'entretien antérieur, une intervention d'un tiers ou un événement climatique\n"
+    + "– les travaux de mise en conformité, de modification ou d'amélioration de l'installation\n"
+    + "– toute visite supplémentaire demandée par le Client\n\n"
+    + "Petites fournitures et interventions complémentaires : lors d'une visite, les petites fournitures (piles, fusibles, cellules, télécommandes…) et la main-d'œuvre complémentaire peuvent être réalisées sans devis préalable, dans la limite de 80 € HT par visite, avec l'accord de la personne présente, qui signe le compte rendu. Elles sont détaillées sur le compte rendu et facturées au tarif en vigueur. Au-delà de ce montant, un devis est établi.";
+  if (garageHabColl) a6 += "\n\nPour les portes de garage de bâtiments d'habitation, le remplacement des pièces constituant les systèmes de sécurité, lorsqu'il s'avère nécessaire, fait partie de l'entretien réglementaire : il est proposé au Client sur devis et sa réalisation conditionne le maintien en service de la porte.";
+  A.push(["Article 6 – Prestations non comprises", a6]);
+
+  // Article 7 – Avantages client
+  let a7 = "– Priorité d'intervention en cas de panne, les jours ouvrés, sur appel au 06 31 13 47 01 (sans engagement de délai)";
+  if (c.remise_depannage && c.remise_type && c.remise_type !== 'aucune') {
+    a7 += "\n– Remise de " + c.remise_depannage + " % sur "
+      + (c.remise_type === 'mo' ? "la main-d'œuvre" : 'le déplacement') + " des dépannages pendant la durée du contrat";
+  }
+  A.push(["Article 7 – Avantages du Client sous contrat", a7]);
+
+  // Article 8 – Obligations du Client
+  A.push(["Article 8 – Obligations du Client",
+    "Le Client s'engage à :\n"
+    + "– laisser au Prestataire un libre accès à l'installation et ne pas l'utiliser pendant les opérations d'entretien ou de réparation\n"
+    + "– signaler sans délai au Prestataire tout incident, anomalie ou dysfonctionnement\n"
+    + "– en cas de dysfonctionnement pouvant présenter un danger, cesser d'utiliser l'installation en mode automatique et la mettre en sécurité dans l'attente de l'intervention\n"
+    + "– informer le Prestataire de toute modification apportée à l'installation et ne faire intervenir aucun tiers sur celle-ci pendant la durée du contrat\n"
+    + "– conserver le livret d'entretien et assurer la surveillance et la sauvegarde de ses locaux en cas de panne"]);
+
+  // Article 9 – Prix
+  let a9 = "Redevance annuelle : " + ht.toFixed(2) + " € HT par an pour l'ensemble des équipements désignés à l'article 2.\n"
+    + "TVA applicable : " + tva + " %\n"
+    + (tva == 10 ? "Le taux de 10 % ne s'applique qu'aux locaux à usage d'habitation achevés depuis plus de deux ans, sur attestation remise par le Client.\n" : '')
+    + "Le prix peut être révisé à chaque échéance annuelle. Le nouveau tarif est communiqué au Client au moins deux mois avant l'échéance ; s'il le refuse, le Client peut résilier le contrat dans les conditions de l'article 11.";
+  A.push(["Article 9 – Prix", a9]);
+
+  // Article 10 – Facturation
+  A.push(["Article 10 – Facturation et paiement",
+    "La redevance est facturée au début de chaque période annuelle et payable à réception de facture, au plus tard sous 30 jours.\n"
+    + "Pour les clients professionnels, tout retard de paiement entraîne de plein droit des pénalités au taux de trois fois le taux d'intérêt légal et une indemnité forfaitaire pour frais de recouvrement de 40 €.\n"
+    + "En cas de non-paiement, après mise en demeure par lettre recommandée avec accusé de réception restée sans effet pendant 8 jours, le Prestataire peut suspendre ses prestations ou résilier le contrat."]);
+
+  // Article 11 – Durée / reconduction / résiliation
+  let a11 = "Le contrat prend effet à la date de signature, pour une durée d'un an. Il est ensuite reconduit tacitement par périodes d'un an.\n"
+    + "Chaque partie peut y mettre fin à l'échéance par lettre recommandée avec accusé de réception, adressée au moins deux mois avant la date d'échéance.";
+  if (tc === 'particulier' || tc === 'copro') {
+    a11 += "\n\nClient particulier ou non-professionnel (dont syndicat de copropriétaires) : le Prestataire l'informe par écrit, au plus tôt trois mois et au plus tard un mois avant la date limite de résiliation, de la possibilité de ne pas reconduire le contrat. À défaut, le Client peut résilier le contrat gratuitement à tout moment à compter de la date de reconduction. Les articles L.215-1 à L.215-3 du Code de la consommation sont reproduits en annexe.";
+  }
+  if (tc === 'particulier') {
+    a11 += "\n\nDroit de rétractation : lorsque le Client est un consommateur et que le contrat est signé hors établissement (par exemple à son domicile), il dispose d'un délai de 14 jours à compter de la signature pour se rétracter, sans motif, au moyen du formulaire joint en annexe ou de toute déclaration dénuée d'ambiguïté. Aucune visite n'est réalisée pendant ce délai, sauf demande expresse du Client.";
+  }
+  A.push(["Article 11 – Durée, reconduction et résiliation", a11]);
+
+  // Article 12 – Exclusivité / responsabilité
+  A.push(["Article 12 – Exclusivité d'intervention et responsabilité",
+    "Pendant la durée du contrat, seul le personnel mandaté par le Prestataire est habilité à intervenir sur l'installation. Le Prestataire ne saurait être tenu responsable des conséquences d'une intervention ou d'une modification réalisée par un tiers, d'une utilisation non conforme, ou d'une anomalie qui ne lui aurait pas été signalée.\n"
+    + "Le Prestataire est titulaire d'une assurance responsabilité civile professionnelle souscrite auprès de " + rcAssureur + "."]);
+
+  // Article 13 – Suspension / force majeure
+  A.push(["Article 13 – Suspension et force majeure",
+    "Les obligations du Prestataire sont suspendues de plein droit en cas de force majeure empêchant une intervention normale, ainsi qu'en cas d'arrêt de l'installation décidé par le Client. Elles le sont également en cas de non-paiement de la redevance, à l'expiration du délai de mise en demeure prévu à l'article 10."]);
+
+  // Article 14 – Litiges
+  let a14 = "Les parties recherchent en priorité une solution amiable.";
+  if (tc === 'particulier' || tc === 'copro') {
+    a14 += " Le Client consommateur peut recourir gratuitement au médiateur de la consommation : " + mediateur + ".";
+  }
+  a14 += " Pour les clients professionnels, tout litige relève de la compétence exclusive des tribunaux de Chambéry.";
+  A.push(["Article 14 – Litiges", a14]);
+
   return A;
 }
 
@@ -2279,27 +2410,11 @@ async function construireContratPDF(c) {
   doc.text('Mention « Bon pour accord »', M, y); doc.text('Mathieu LARUICCI', W-M-75, y);
   doc.setDrawColor(200,200,200); doc.rect(M, y+3, 80, 24); doc.rect(W-M-75, y+3, 75, 24); y += 32;
 
-  // Annexe 1 : contrôles par type
-  doc.addPage(); entete();
-  titre('ANNEXE 1 - POINTS CONTRÔLÉS À CHAQUE VISITE');
-  const types = eqs.map(function(e){ return e.type; }).filter(function(t, i, a){ return a.indexOf(t) === i; });
-  types.forEach(function(t) {
-    saut(10); doc.setFontSize(9); doc.setFont('helvetica','bold'); doc.setTextColor(...DARK); doc.text(pdfTxt(typeLabel(t)), M, y); y += 5;
-    (CHECKLISTS[t] || CHECKLISTS['autre'] || []).forEach(function(section) {
-      saut(8); doc.setFontSize(8); doc.setFont('helvetica','bold'); doc.setTextColor(...ORANGE); doc.text(pdfTxt(section.section), M+2, y); y += 4;
-      section.items.forEach(function(item) {
-        saut(4); doc.setFontSize(7.5); doc.setFont('helvetica','normal'); doc.setTextColor(...GREY); doc.text('-  ' + pdfTxt(item), M+5, y); y += 3.8;
-      });
-      y += 1.5;
-    });
-    y += 3;
-  });
-
-  // Annexe 2 : photos
+  // Annexe Photos (si présentes) — avant les annexes légales
   const photos = [];
-  eqs.forEach(function(e){ (e.photos || []).forEach(function(p){ photos.push({ p: p, leg: typeLabel(e.type) + (e.emplacement ? ' - ' + e.emplacement : '') }); }); });
+  eqs.forEach(function(e){ (e.photos || []).forEach(function(p){ photos.push({ p: p, leg: typeLabel(e.type) + (e.emplacement ? ' – ' + e.emplacement : '') }); }); });
   if (photos.length) {
-    doc.addPage(); entete(); titre("ANNEXE 2 - PHOTOS DE L'INSTALLATION");
+    doc.addPage(); entete(); titre("ANNEXE – PHOTOS DE L'INSTALLATION");
     const cw = (W - 2*M - 6) / 2, ch = 62;
     let col = 0;
     for (const ph of photos) {
@@ -2319,12 +2434,33 @@ async function construireContratPDF(c) {
     }
   }
 
-  // Annexe rétractation (particulier)
-  if ((c.type_client || 'particulier') === 'particulier') {
-    doc.addPage(); entete(); titre('ANNEXE - FORMULAIRE DE RÉTRACTATION');
-    const t = "Veuillez compléter et renvoyer le présent formulaire uniquement si vous souhaitez vous rétracter du contrat, dans un délai de 14 jours à compter de sa signature, à : Harmonie Électricité, 225 Chemin des Bochets, 73170 Yenne - contact@harmonie-electricite.com.\n\nJe vous notifie par la présente ma rétractation du contrat d'entretien n° " + c.numero + ".\n\nCommandé le : ____________________\nNom du client : ____________________\nAdresse : __________________________________________\n\nSignature : \n\nDate : ____________________";
+  // Annexe 1 : Articles L.215-1 à L.215-3 (particulier et syndicat de copropriétaires)
+  const tcContrat = c.type_client || 'particulier';
+  if (tcContrat === 'particulier' || tcContrat === 'copro') {
+    doc.addPage(); entete(); titre('ANNEXE 1 – ARTICLES L.215-1 À L.215-3 DU CODE DE LA CONSOMMATION');
+    const texteL215 = REGLAGES.texte_l215 ||
+      "Article L.215-1\nPour les contrats de prestations de services conclus pour une durée déterminée avec une clause de reconduction tacite, le professionnel prestataire de services informe le consommateur par écrit, par lettre nominative ou par courrier électronique dédiés, au plus tôt trois mois et au plus tard un mois avant le terme de la période autorisant le rejet de la reconduction, de la possibilité de ne pas reconduire le contrat qu'il a conclu avec une clause de reconduction tacite. Cette information, délivrée dans des termes clairs et compréhensibles, mentionne, dans un encadré apparent, la date limite de résiliation.\n\nLorsque cette information ne lui a pas été adressée conformément aux dispositions du premier alinéa, le consommateur peut mettre gratuitement un terme au contrat, à tout moment à compter de la date de reconduction. Les avances effectuées après la dernière date de reconduction sont remboursées dans un délai de trente jours à compter de la date de résiliation, déduction faite des sommes correspondant, jusqu'à celle-ci, à l'exécution du contrat. À défaut de remboursement dans les conditions fixées, les sommes dues sont productives d'intérêts au taux légal.\n\nArticle L.215-2\nLes dispositions du présent article s'appliquent sans préjudice de celles qui soumettent légalement certains contrats à des règles particulières en ce qui concerne l'information du consommateur.\n\nArticle L.215-3\nLes dispositions du présent article s'appliquent aux contrats conclus entre des professionnels et des non-professionnels.\n\n[À compléter : reproduire le texte officiel intégral depuis legifrance.gouv.fr — menu Réglages → Contrats → Texte légal L.215]";
+    saut(6);
+    const lignesL215 = doc.splitTextToSize(pdfTxt(texteL215), W-2*M);
+    doc.setFontSize(8.5); doc.setFont('helvetica','normal'); doc.setTextColor(...DARK);
+    doc.text(lignesL215, M, y);
+  }
+
+  // Annexe 2 : Formulaire de rétractation (particulier seulement)
+  if (tcContrat === 'particulier') {
+    doc.addPage(); entete(); titre('ANNEXE 2 – FORMULAIRE DE RÉTRACTATION');
+    const retract = "Veuillez compléter et renvoyer le présent formulaire uniquement si vous souhaitez vous rétracter du contrat conclu avec Harmonie Électricité, dans un délai de 14 jours à compter de la date de signature.\n\n"
+      + "Destinataire :\nHarmonie Électricité\n225 Chemin des Bochets\n73170 YENNE\ncontact@harmonie-electricite.com\n\n"
+      + "Je vous notifie par la présente ma rétractation du contrat d'entretien n° " + (c.numero || '___') + " concernant l'équipement situé à :\n"
+      + (c.adresse_site || '________________________________________________') + "\n\n"
+      + "Contrat signé le : ________________________________________________\n\n"
+      + "Nom du client : ________________________________________________\n\n"
+      + "Adresse : ________________________________________________\n\n"
+      + "Signature du client : (uniquement en cas d'envoi du présent formulaire sur papier)\n\n\n\n"
+      + "Date : ________________________________________________";
+    saut(6);
     doc.setFontSize(9); doc.setFont('helvetica','normal'); doc.setTextColor(...DARK);
-    doc.text(doc.splitTextToSize(pdfTxt(t).replace(/\\n/g, '\n'), W-2*M), M, y);
+    doc.text(doc.splitTextToSize(pdfTxt(retract), W-2*M), M, y);
   }
 
   // Pied de page
