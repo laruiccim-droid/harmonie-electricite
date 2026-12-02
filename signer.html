@@ -95,9 +95,20 @@
   <div id="step-contrat" class="step">
 
     <!-- Aperçu PDF du contrat -->
-    <div id="pdf-viewer-wrap" style="display:none;margin-bottom:12px;">
-      <iframe id="pdf-iframe" style="width:100%;height:70vh;border:none;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.1);" title="Contrat"></iframe>
-      <p style="font-size:11px;color:var(--grey);text-align:center;margin-top:6px;">↑ Faites défiler le document pour lire l'intégralité du contrat</p>
+    <div id="pdf-viewer-wrap" style="display:none;margin-bottom:12px;text-align:center;">
+      <button id="btn-open-pdf" onclick="ouvrirPDFPleinEcran()" style="display:inline-flex;align-items:center;gap:8px;background:#1e3a5f;color:#fff;border:none;border-radius:10px;padding:14px 28px;font-size:15px;font-weight:600;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.15);">
+        📄 Lire le contrat (PDF)
+      </button>
+      <p style="font-size:11px;color:var(--grey);text-align:center;margin-top:8px;">Lisez l'intégralité du contrat avant de signer</p>
+    </div>
+
+    <!-- Modal PDF plein écran -->
+    <div id="modal-pdf-fs" style="display:none;position:fixed;inset:0;z-index:9999;background:#000;flex-direction:column;">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:#1e3a5f;flex-shrink:0;">
+        <span style="color:#fff;font-weight:600;font-size:15px;">📄 Contrat de maintenance</span>
+        <button onclick="fermerPDFPleinEcran()" style="background:#fff;color:#1e3a5f;border:none;border-radius:8px;padding:8px 18px;font-weight:700;font-size:14px;cursor:pointer;">✕ Fermer</button>
+      </div>
+      <iframe id="pdf-iframe-fs" style="flex:1;width:100%;border:none;" title="Contrat PDF"></iframe>
     </div>
     <div id="pdf-loading" style="text-align:center;padding:24px;color:var(--grey);font-size:13px;">⏳ Génération du PDF…</div>
 
@@ -371,6 +382,21 @@ async function initContrat(){
   }
 }
 
+function ouvrirPDFPleinEcran(){
+  if(!window._contratBlobUrl) return;
+  var modal=$('modal-pdf-fs');
+  var iframe=$('pdf-iframe-fs');
+  iframe.src=window._contratBlobUrl;
+  modal.style.display='flex';
+  document.body.style.overflow='hidden';
+}
+function fermerPDFPleinEcran(){
+  var modal=$('modal-pdf-fs');
+  modal.style.display='none';
+  $('pdf-iframe-fs').src='';
+  document.body.style.overflow='';
+}
+
 async function genererAperçuPDF(d){
   var loadEl=$('pdf-loading');
   try{
@@ -383,7 +409,9 @@ async function genererAperçuPDF(d){
     var W=210,M=15,y=16;
 
     // ── En-tête avec logos ──
+    doc.setFillColor(255,255,255); doc.rect(M,4,22,22,'F');
     try{ doc.addImage(PICTO_HE_B64,'PNG',M,4,22,22); }catch(e){}
+    doc.setFillColor(255,255,255); doc.rect(M+26,8,50,13,'F');
     try{ doc.addImage(LOGO_HE_B64,'PNG',M+26,8,50,13); }catch(e){
       doc.setFontSize(15).setFont('helvetica','bold').setTextColor(31,78,121);
       doc.text('HARMONIE ÉLECTRICITÉ',M+26,y);
@@ -460,10 +488,9 @@ async function genererAperçuPDF(d){
     doc.setFontSize(7).setFont('helvetica','italic').setTextColor(140,140,140);
     doc.text('Document généré par Harmonie Électricité — Signature électronique en cours',W/2,y,{align:'center'});
 
-    // ── Afficher dans l'iframe ──
-    var blobUrl=doc.output('bloburl');
-    var iframe=$('pdf-iframe');
-    if(iframe){iframe.src=blobUrl;$('pdf-viewer-wrap').style.display='block';}
+    // ── Stocker blobUrl pour ouverture plein écran ──
+    window._contratBlobUrl=doc.output('bloburl');
+    $('pdf-viewer-wrap').style.display='block';
     if(loadEl)loadEl.style.display='none';
   }catch(e){
     console.warn('PDF preview error',e);
@@ -638,7 +665,9 @@ async function genererPDFContratSigne(opts){
   var W=210, mgL=15, mgR=15, y=15;
 
   // ── En-tête avec logos ─────────────────────────────────────────────────────
+  doc.setFillColor(255,255,255); doc.rect(mgL,4,24,24,'F');
   try{ doc.addImage(PICTO_HE_B64,'PNG',mgL,4,24,24); }catch(e){}
+  doc.setFillColor(255,255,255); doc.rect(mgL+28,8,54,14,'F');
   try{ doc.addImage(LOGO_HE_B64,'PNG',mgL+28,8,54,14); }catch(e){
     doc.setFontSize(16).setFont('helvetica','bold').setTextColor(31,78,121);
     doc.text('HARMONIE ÉLECTRICITÉ',mgL+28,y);

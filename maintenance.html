@@ -2609,8 +2609,10 @@ async function construireContratPDF(c) {
     // Barre dorée fine (3mm) en haut
     doc.setFillColor(...ORANGE); doc.rect(0, 0, W, 3, 'F');
     // Picto rond
+    doc.setFillColor(255,255,255); doc.rect(M, 5, 26, 26, 'F');
     try { doc.addImage(PICTO_HE_B64, 'PNG', M, 5, 26, 26); } catch(e) {}
     // Wordmark
+    doc.setFillColor(255,255,255); doc.rect(M + 30, 10, 52, 15, 'F');
     try { doc.addImage(LOGO_HE_B64, 'PNG', M + 30, 10, 52, 15); } catch(e) {
       doc.setFontSize(13); doc.setFont('helvetica','bold'); doc.setTextColor(...DARK);
       doc.text('HARMONIE ELECTRICITE', M + 30, 18);
@@ -3845,7 +3847,9 @@ async function exporterRapportPDF() {
 
   // ── EN-TÊTE identique aux bons d'intervention ────────────
   doc.setFillColor(...ORANGE); doc.rect(0, 0, W, 3, 'F');
+  doc.setFillColor(255,255,255); doc.rect(M, 5, 26, 26, 'F');
   try { doc.addImage(PICTO_HE_B64, 'PNG', M, 5, 26, 26); } catch(e) {}
+  doc.setFillColor(255,255,255); doc.rect(M + 30, 10, 52, 15, 'F');
   try {
     doc.addImage(LOGO_HE_B64, 'PNG', M + 30, 10, 52, 15);
   } catch(e) {
