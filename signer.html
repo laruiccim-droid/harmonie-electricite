@@ -57,43 +57,55 @@
 <div class="header">
   <div class="header-text">
     <h1>Harmonie Électricité</h1>
-    <p>Signature électronique du bon d'intervention</p>
+    <p id="header-subtitle">Signature électronique</p>
   </div>
 </div>
 
 <div class="main">
 
-  <div id="loading">⏳ Chargement du bon…</div>
+  <div id="loading">⏳ Chargement…</div>
 
   <div id="content" style="display:none;">
     <div class="card">
-      <h2>Récapitulatif</h2>
-      <div class="row"><span class="label">N° bon</span><span class="val" id="info-num">—</span></div>
+      <h2 id="recap-title">Récapitulatif</h2>
+      <div class="row"><span class="label" id="label-num">N° document</span><span class="val" id="info-num">—</span></div>
       <div class="row"><span class="label">Client</span><span class="val" id="info-client">—</span></div>
       <div class="row"><span class="label">Date</span><span class="val" id="info-date">—</span></div>
       <div class="row"><span class="label">Adresse</span><span class="val" id="info-adresse">—</span></div>
-      <div class="row"><span class="label">Objet</span><span class="val" id="info-motif">—</span></div>
+      <div class="row"><span class="label" id="label-motif">Objet</span><span class="val" id="info-motif">—</span></div>
+      <div class="row" id="row-tarif" style="display:none;"><span class="label">Redevance annuelle</span><span class="val" id="info-tarif">—</span></div>
+    </div>
+
+    <!-- Champs identité (contrat uniquement) -->
+    <div class="card" id="card-identite" style="display:none;">
+      <h2>👤 Votre identité</h2>
+      <label style="display:block;font-size:12px;color:var(--grey);margin-bottom:4px;">Nom complet *</label>
+      <input id="sig-nom" type="text" placeholder="Prénom NOM" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;font-size:14px;margin-bottom:10px;outline:none;">
+      <label style="display:block;font-size:12px;color:var(--grey);margin-bottom:4px;">Qualité / fonction</label>
+      <input id="sig-qualite" type="text" placeholder="ex : Président du syndicat" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;font-size:14px;margin-bottom:10px;outline:none;">
+      <label style="display:block;font-size:12px;color:var(--grey);margin-bottom:4px;">Ville de signature</label>
+      <input id="sig-lieu" type="text" placeholder="Ville" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;font-size:14px;outline:none;">
     </div>
 
     <div class="sig-section">
       <h2>✍️ Votre signature</h2>
-      <p>Signez ci-dessous avec votre doigt pour valider le bon d'intervention.</p>
+      <p id="sig-instructions">Signez ci-dessous avec votre doigt.</p>
       <div class="sig-canvas-wrap">
         <canvas id="sig-canvas" height="200"></canvas>
         <div class="sig-placeholder" id="sig-placeholder"><span>Signez ici avec votre doigt</span></div>
       </div>
       <div class="btn-row">
         <button class="btn btn-secondary" onclick="effacer()">🗑 Effacer</button>
-        <button class="btn btn-primary" onclick="valider()">✅ Valider et signer</button>
+        <button class="btn btn-primary" id="btn-valider" onclick="valider()">✅ Valider et signer</button>
       </div>
-      <p class="notice">En signant, vous certifiez avoir pris connaissance et accepté le bon d'intervention N°<span id="notice-num">—</span>.<br>Date et heure : <span id="notice-date">—</span></p>
+      <p class="notice" id="notice-text">En signant, vous certifiez avoir pris connaissance et accepté le document N°<span id="notice-num">—</span>.<br>Date et heure : <span id="notice-date">—</span></p>
     </div>
   </div>
 
   <div id="msg-success">
     <div class="icon">✅</div>
     <h2>Signature enregistrée</h2>
-    <p>Merci ! Votre signature a bien été transmise à<br><strong>Harmonie Électricité</strong>.</p>
+    <p id="msg-success-text">Merci ! Votre signature a bien été transmise à<br><strong>Harmonie Électricité</strong>.</p>
   </div>
 
   <div id="msg-error">
@@ -106,18 +118,86 @@
 <script>
 const SUPA_URL = 'https://bqzebkobyfktemnwfwbt.supabase.co';
 const SUPA_KEY = 'sb_publishable_vh62KxFcG1NuLcnya6WpMg_oFRtY-2v';
+const MAINT_KEY = 'he_maintenance_v1';
+const WORKER_URL = 'https://harmonie-email.harmonie-electricite.workers.dev';
 
-var token = new URLSearchParams(window.location.search).get('token');
+var params  = new URLSearchParams(window.location.search);
+var token   = params.get('token');
+var mode    = params.get('type') || 'bon'; // 'bon' | 'contrat'
 var bonData = null;
-var bonId = null;
-var ctx = null;
+var bonId   = null;
+var contratData = null;
+var ctx     = null;
 var drawing = false;
 var hasSigned = false;
 
 async function init() {
   if (!token) { showError('Lien de signature manquant.'); return; }
 
-  // Chercher le bon par sigToken dans Supabase
+  if (mode === 'contrat') {
+    document.getElementById('header-subtitle').textContent = 'Signature du contrat d\'entretien';
+    document.getElementById('recap-title').textContent = 'Votre contrat';
+    document.getElementById('label-num').textContent = 'N° contrat';
+    document.getElementById('label-motif').textContent = 'Équipement(s)';
+    document.getElementById('row-tarif').style.display = '';
+    document.getElementById('card-identite').style.display = '';
+    document.getElementById('sig-instructions').textContent = 'Signez ci-dessous avec votre doigt pour accepter le contrat. Vous recevrez une confirmation par email.';
+    document.getElementById('notice-text').innerHTML = 'En signant, vous acceptez le contrat d\'entretien N°<span id="notice-num">—</span> et déclarez avoir lu l\'intégralité de ses articles.<br>Date et heure : <span id="notice-date">—</span>';
+    await initContrat();
+  } else {
+    document.getElementById('header-subtitle').textContent = 'Signature électronique du bon d\'intervention';
+    await initBon();
+  }
+}
+
+async function initContrat() {
+  // Vérifier si déjà signé
+  try {
+    var rs = await fetch(SUPA_URL + '/rest/v1/notes?id=eq.' + encodeURIComponent('sig_' + token), {
+      headers: { 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + SUPA_KEY }
+    });
+    if (rs.ok) {
+      var sigRows = await rs.json();
+      if (sigRows && sigRows[0] && sigRows[0].payload && sigRows[0].payload.signe) {
+        showSuccess('Votre contrat a déjà été signé. Merci !'); return;
+      }
+    }
+  } catch(e) {}
+
+  // Charger le contrat depuis la table notes
+  try {
+    var r = await fetch(SUPA_URL + '/rest/v1/notes?id=eq.' + encodeURIComponent(MAINT_KEY), {
+      headers: { 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + SUPA_KEY }
+    });
+    if (!r.ok) { showError('Impossible de charger le contrat.'); return; }
+    var rows = await r.json();
+    if (!rows || !rows[0] || !rows[0].payload) { showError('Contrat introuvable.'); return; }
+    var contrats = rows[0].payload.contrats || [];
+    var found = null;
+    for (var i = 0; i < contrats.length; i++) {
+      if (contrats[i].token_signature === token) { found = contrats[i]; break; }
+    }
+    if (!found) { showError('Ce lien de signature est invalide ou a expiré.'); return; }
+    contratData = found;
+
+    var eqLabels = (found.equipements || []).map(function(e){ return typeLabel(e.type) + (e.emplacement ? ' (' + e.emplacement + ')' : ''); }).join(', ') || typeLabel(found.type_eq || 'autre');
+    document.getElementById('info-num').textContent = found.numero || '—';
+    document.getElementById('info-client').textContent = found.client || '—';
+    document.getElementById('info-date').textContent = new Date().toLocaleDateString('fr-FR');
+    document.getElementById('info-adresse').textContent = found.site || found.adresse || '—';
+    document.getElementById('info-motif').textContent = eqLabels;
+    document.getElementById('info-tarif').textContent = found.tarif ? found.tarif.toFixed(2) + ' € HT/an (' + (found.tva||20) + '% TVA)' : '—';
+    document.getElementById('notice-num').textContent = found.numero || '—';
+    document.getElementById('notice-date').textContent = new Date().toLocaleString('fr-FR');
+    document.getElementById('sig-nom').value = found.client || '';
+
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('content').style.display = 'block';
+    initCanvas();
+  } catch(e) { showError('Erreur réseau. Vérifiez votre connexion.'); }
+}
+
+async function initBon() {
   try {
     var r = await fetch(SUPA_URL + '/rest/v1/devis?select=id,payload&limit=200', {
       headers: { 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + SUPA_KEY }
@@ -132,12 +212,8 @@ async function init() {
     bonId = found.id;
     bonData = found.payload;
 
-    // Vérifier si déjà signé
-    if (bonData.sigClientData && bonData.sigClientData.length > 100) {
-      showSuccess(); return;
-    }
+    if (bonData.sigClientData && bonData.sigClientData.length > 100) { showSuccess(); return; }
 
-    // Afficher les infos
     document.getElementById('info-num').textContent = bonData.numero || bonId;
     document.getElementById('info-client').textContent = bonData.client || '—';
     document.getElementById('info-date').textContent = bonData.date ? new Date(bonData.date).toLocaleDateString('fr-FR') : '—';
@@ -148,11 +224,13 @@ async function init() {
 
     document.getElementById('loading').style.display = 'none';
     document.getElementById('content').style.display = 'block';
-
     initCanvas();
-  } catch(e) {
-    showError('Erreur réseau. Vérifiez votre connexion.');
-  }
+  } catch(e) { showError('Erreur réseau. Vérifiez votre connexion.'); }
+}
+
+function typeLabel(t) {
+  var labels = { barriere:'Barrière levante motorisée', portail_motorise:'Portail motorisé', portail_coulissant:'Portail coulissant', portail_battant:'Portail battant', porte_garage:'Porte de garage', porte_garage_indiv:'Porte de garage individuelle', porte_garage_coll:'Porte de garage collective', porte_garage_coll_gt:'Porte de garage collective grand trafic', autre:'Équipement' };
+  return labels[t] || t || 'Équipement';
 }
 
 function initCanvas() {
@@ -197,36 +275,14 @@ async function valider() {
 
   var canvas = document.getElementById('sig-canvas');
   var sigData = canvas.toDataURL('image/png');
-
-  var btn = document.querySelector('.btn-primary');
+  var btn = document.getElementById('btn-valider');
   btn.disabled = true; btn.textContent = '⏳ Envoi…';
 
   try {
-    // Sauvegarder la signature dans le bon
-    var payload = Object.assign({}, bonData, {
-      sigClientData: sigData,
-      sigClientDate: Date.now(),
-      sigClientOk: true
-    });
-    // Supprimer le token pour invalider le lien
-    delete payload.sigToken;
-
-    var r = await fetch(SUPA_URL + '/rest/v1/devis?id=eq.' + encodeURIComponent(bonId), {
-      method: 'PATCH',
-      headers: {
-        'apikey': SUPA_KEY,
-        'Authorization': 'Bearer ' + SUPA_KEY,
-        'Content-Type': 'application/json',
-        'Prefer': 'return=minimal'
-      },
-      body: JSON.stringify({ payload: payload })
-    });
-
-    if (r.ok || r.status === 204) {
-      showSuccess();
+    if (mode === 'contrat') {
+      await validerContrat(sigData);
     } else {
-      btn.disabled=false; btn.textContent='✅ Valider et signer';
-      alert('Erreur lors de l\'enregistrement. Réessayez.');
+      await validerBon(sigData);
     }
   } catch(e) {
     btn.disabled=false; btn.textContent='✅ Valider et signer';
@@ -234,9 +290,94 @@ async function valider() {
   }
 }
 
-function showSuccess() {
+async function validerContrat(sigData) {
+  var btn = document.getElementById('btn-valider');
+  var nom = (document.getElementById('sig-nom').value || '').trim();
+  var qualite = (document.getElementById('sig-qualite').value || '').trim();
+  var lieu = (document.getElementById('sig-lieu').value || '').trim();
+  var dateStr = new Date().toLocaleDateString('fr-FR');
+
+  // Enregistrer la signature dans la table notes (id = 'sig_' + token)
+  var sigPayload = {
+    signe: true,
+    signature: sigData,
+    nom: nom,
+    qualite: qualite,
+    lieu: lieu,
+    date: dateStr,
+    numero: contratData ? contratData.numero : '',
+    client: contratData ? contratData.client : '',
+    token: token
+  };
+
+  // Upsert dans notes
+  var r = await fetch(SUPA_URL + '/rest/v1/notes', {
+    method: 'POST',
+    headers: {
+      'apikey': SUPA_KEY,
+      'Authorization': 'Bearer ' + SUPA_KEY,
+      'Content-Type': 'application/json',
+      'Prefer': 'resolution=merge-duplicates,return=minimal'
+    },
+    body: JSON.stringify({ id: 'sig_' + token, payload: sigPayload })
+  });
+
+  if (!r.ok && r.status !== 201 && r.status !== 204) {
+    btn.disabled=false; btn.textContent='✅ Valider et signer';
+    alert('Erreur lors de l\'enregistrement. Réessayez.'); return;
+  }
+
+  // Envoyer notification email à Mathieu via Cloudflare Worker
+  try {
+    await fetch(WORKER_URL + '/notify-signature', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        type: 'contrat',
+        numero: contratData ? contratData.numero : token,
+        client: contratData ? contratData.client : '—',
+        signataire: nom + (qualite ? ' (' + qualite + ')' : ''),
+        date: dateStr,
+        token: token
+      })
+    });
+  } catch(e) { /* notification non bloquante */ }
+
+  showSuccess('Votre signature a été transmise. Le contrat est maintenant signé.<br><strong>Harmonie Électricité</strong> va en prendre connaissance.');
+}
+
+async function validerBon(sigData) {
+  var btn = document.getElementById('btn-valider');
+  var payload = Object.assign({}, bonData, {
+    sigClientData: sigData,
+    sigClientDate: Date.now(),
+    sigClientOk: true
+  });
+  delete payload.sigToken;
+
+  var r = await fetch(SUPA_URL + '/rest/v1/devis?id=eq.' + encodeURIComponent(bonId), {
+    method: 'PATCH',
+    headers: {
+      'apikey': SUPA_KEY,
+      'Authorization': 'Bearer ' + SUPA_KEY,
+      'Content-Type': 'application/json',
+      'Prefer': 'return=minimal'
+    },
+    body: JSON.stringify({ payload: payload })
+  });
+
+  if (r.ok || r.status === 204) {
+    showSuccess();
+  } else {
+    btn.disabled=false; btn.textContent='✅ Valider et signer';
+    alert('Erreur lors de l\'enregistrement. Réessayez.');
+  }
+}
+
+function showSuccess(msg) {
   document.getElementById('loading').style.display='none';
   document.getElementById('content').style.display='none';
+  if (msg) document.getElementById('msg-success-text').innerHTML = msg;
   document.getElementById('msg-success').style.display='block';
 }
 

@@ -144,6 +144,18 @@ textarea{resize:vertical;min-height:70px;}
       <label>Médiateur de la consommation</label>
       <input id="tf-mediateur" type="text" placeholder="Nom, adresse, site web du médiateur">
     </div>
+    <div class="card">
+      <div style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;margin-bottom:10px;">🖋 Tampon / cachet entreprise</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Apparaît dans le bloc signature du PDF de contrat. PNG ou JPG, fond transparent de préférence.</div>
+      <div id="tf-tampon-preview" style="margin-bottom:10px;min-height:40px;display:flex;align-items:center;justify-content:center;">
+        <span style="color:var(--muted);font-size:12px;" id="tf-tampon-label">Aucun tampon</span>
+      </div>
+      <div class="grid2" style="gap:8px;">
+        <button class="btn btn-secondary" type="button" onclick="document.getElementById('tf-tampon-input').click()">📎 Importer</button>
+        <button class="btn btn-outline" type="button" id="tf-tampon-sup" onclick="supprimerTampon()" style="display:none;">🗑 Supprimer</button>
+      </div>
+      <input type="file" id="tf-tampon-input" accept="image/*" style="display:none" onchange="chargerTampon(event)">
+    </div>
     <button class="btn btn-primary" onclick="sauverTarifs()">💾 Enregistrer les réglages</button>
     <div style="font-size:11px;color:var(--muted);text-align:center;margin-bottom:16px;">Les propositions déjà enregistrées gardent leur prix.</div>
   </div>
@@ -336,6 +348,80 @@ textarea{resize:vertical;min-height:70px;}
     <button class="btn btn-outline" onclick="envoyerContratEmail()" id="btn-email-contrat">
       ✉️ Envoyer le contrat par email
     </button>
+    <button class="btn btn-secondary" id="btn-signer-contrat" onclick="ouvrirSignatureContrat()">
+      ✍️ Signer ce contrat
+    </button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ SIGNATURE CONTRAT ════ -->
+<div id="page-signature" class="page">
+  <div class="topbar">
+    <button class="back-btn" onclick="showPage('detail')">← Retour</button>
+    <h1 style="flex:1;font-size:16px;">✍️ Signature du contrat</h1>
+  </div>
+  <div style="padding:0 16px;">
+    <div class="mtab-bar" id="sig-tabs">
+      <button class="mtab active" onclick="setSigTab('ici',this)">Signer ici</button>
+      <button class="mtab" onclick="setSigTab('distance',this)">Envoyer à distance</button>
+    </div>
+
+    <!-- Onglet : Signer ici -->
+    <div id="sig-tab-ici">
+      <div class="card">
+        <div style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;margin-bottom:10px;">📱 Signature du client</div>
+        <p style="font-size:12px;color:var(--muted);margin-bottom:10px;">Faites signer le client directement sur cet écran ou importez une image de sa signature.</p>
+        <div style="position:relative;border:2px dashed var(--border);border-radius:10px;overflow:hidden;background:var(--surface2);">
+          <canvas id="sig-canvas-contrat" style="display:block;width:100%;touch-action:none;cursor:crosshair;" height="140"></canvas>
+          <div id="sig-canvas-hint" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;">
+            <span style="font-size:13px;color:var(--muted);opacity:.6;">Signez ici avec le doigt ou la souris</span>
+          </div>
+        </div>
+        <div class="grid2" style="gap:8px;margin-top:8px;">
+          <button class="btn btn-secondary" onclick="effacerSigContrat()">🗑 Effacer</button>
+          <button class="btn btn-secondary" onclick="document.getElementById('sig-import-input').click()">📎 Importer image</button>
+        </div>
+        <input type="file" id="sig-import-input" accept="image/*" style="display:none" onchange="importerSigContrat(event)">
+      </div>
+      <div class="card">
+        <div style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;margin-bottom:10px;">👤 Identité du signataire</div>
+        <label>Nom complet</label>
+        <input id="sig-nom" type="text" placeholder="Prénom NOM" style="margin-bottom:8px;">
+        <label>Qualité / fonction</label>
+        <input id="sig-qualite" type="text" placeholder="ex : Président du syndicat" style="margin-bottom:8px;">
+        <label>Date de signature</label>
+        <input id="sig-date" type="date" style="margin-bottom:8px;">
+        <label>Lieu</label>
+        <input id="sig-lieu" type="text" placeholder="Ville de signature" style="margin-bottom:8px;">
+      </div>
+      <button class="btn btn-primary" onclick="validerSignatureContrat()">✅ Valider la signature</button>
+      <div id="sig-existante" style="display:none;" class="card">
+        <div style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;margin-bottom:8px;">✅ Contrat signé</div>
+        <img id="sig-existante-img" style="max-width:200px;border-radius:8px;border:1px solid var(--border);">
+        <div id="sig-existante-info" style="font-size:12px;color:var(--muted);margin-top:6px;"></div>
+        <button class="btn btn-outline" style="margin-top:8px;" onclick="document.getElementById('sig-existante').style.display='none'">Modifier</button>
+      </div>
+    </div>
+
+    <!-- Onglet : À distance -->
+    <div id="sig-tab-distance" style="display:none;">
+      <div class="card">
+        <div style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;margin-bottom:10px;">📲 Lien de signature à distance</div>
+        <p style="font-size:12px;color:var(--muted);margin-bottom:12px;">Envoyez ce lien au client par SMS ou WhatsApp. Il pourra signer depuis son téléphone. Vous serez notifié dès que c'est fait.</p>
+        <button class="btn btn-primary" id="btn-gen-lien" onclick="genererLienSignature()">🔗 Générer le lien</button>
+        <div id="sig-lien-wrap" style="display:none;margin-top:12px;">
+          <div style="font-size:11px;color:var(--muted);margin-bottom:6px;">Lien à partager :</div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input id="sig-lien-url" type="text" readonly style="flex:1;font-size:11px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px;color:var(--text);">
+            <button class="btn btn-secondary" style="width:auto;padding:8px 14px;" onclick="copierLien()">📋</button>
+          </div>
+          <button class="btn btn-outline" style="margin-top:8px;" onclick="partagerLien()" id="btn-partager">
+            ↗️ Partager (WhatsApp / SMS)
+          </button>
+          <div id="sig-distance-status" style="margin-top:12px;font-size:13px;color:var(--muted);text-align:center;"></div>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -743,13 +829,36 @@ async function chargerContrats() {
   }
 }
 
+function contratsSlim(contrats) {
+  // Copie sans base64 des photos déjà uploadées sur Supabase Storage
+  return contrats.map(function(c) {
+    const cl = JSON.parse(JSON.stringify(c));
+    (cl.equipements || []).forEach(function(eq) {
+      (eq.photos || []).forEach(function(p) { if (p.url) delete p.data; });
+    });
+    return cl;
+  });
+}
 async function sauvegarderContrats() {
-  // 1. Sauvegarder localement en premier (toujours)
+  // 1. Sauvegarder localement — version allégée (sans base64 déjà uploadés)
   try {
-    localStorage.setItem(MAINT_KEY, JSON.stringify(CONTRATS));
+    localStorage.setItem(MAINT_KEY, JSON.stringify(contratsSlim(CONTRATS)));
   } catch(e) {
-    toast('⚠️ Stockage local plein — espace insuffisant pour sauvegarder');
-    console.warn('[Maintenance] localStorage plein:', e);
+    // Quota dépassé → essai minimal sans aucune base64 photo
+    try {
+      const minimal = CONTRATS.map(function(c) {
+        const cl = JSON.parse(JSON.stringify(c));
+        (cl.equipements || []).forEach(function(eq) { (eq.photos || []).forEach(function(p) { delete p.data; }); });
+        // Supprimer aussi les signatures base64 volumineuses des visites
+        (cl.visites || []).forEach(function(v) { delete v.signature; delete v.signatureTech; (v.photos || []).forEach(function(p) { if (p.url) delete p.data; }); });
+        return cl;
+      });
+      localStorage.setItem(MAINT_KEY, JSON.stringify(minimal));
+      toast('📸 Photos locales allégées — connexion requise pour accès complet');
+    } catch(e2) {
+      toast('⚠️ Stockage plein — données non sauvegardées localement');
+      console.warn('[Maintenance] localStorage plein:', e2);
+    }
   }
 
   // 2. Si hors ligne → file d'attente
@@ -1008,9 +1117,52 @@ function ouvrirTarifs() {
   document.getElementById('tf-assureur').value = REGLAGES.assureur || '';
   document.getElementById('tf-police').value = REGLAGES.police || '';
   document.getElementById('tf-mediateur').value = REGLAGES.mediateur || '';
+  afficherTampon();
   showPage('tarifs');
 }
 function fermerTarifs() { showPage(_tarifsRetour); }
+function afficherTampon() {
+  const prev = document.getElementById('tf-tampon-preview');
+  const lbl  = document.getElementById('tf-tampon-label');
+  const sup  = document.getElementById('tf-tampon-sup');
+  if (!prev) return;
+  if (REGLAGES.tampon) {
+    prev.innerHTML = '<img src="' + REGLAGES.tampon + '" style="max-height:70px;max-width:180px;border-radius:6px;border:1px solid var(--border);">';
+    if (sup) sup.style.display = '';
+    if (lbl) lbl.style.display = 'none';
+  } else {
+    prev.innerHTML = '<span style="color:var(--muted);font-size:12px;">Aucun tampon</span>';
+    if (sup) sup.style.display = 'none';
+  }
+}
+function chargerTampon(ev) {
+  const file = ev.target.files[0]; ev.target.value = '';
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    // Redimensionner si trop grand
+    const img = new Image();
+    img.onload = function() {
+      const maxW = 400, maxH = 200;
+      const k = Math.min(1, maxW / img.width, maxH / img.height);
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width * k; canvas.height = img.height * k;
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      REGLAGES.tampon = canvas.toDataURL('image/png', 0.9);
+      TARIFS = REGLAGES;
+      localStorage.setItem(TARIFS_KEY, JSON.stringify(REGLAGES));
+      afficherTampon();
+      toast('✅ Tampon enregistré');
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+function supprimerTampon() {
+  REGLAGES.tampon = null; TARIFS = REGLAGES;
+  localStorage.setItem(TARIFS_KEY, JSON.stringify(REGLAGES));
+  afficherTampon(); toast('Tampon supprimé');
+}
 async function sauverTarifs() {
   document.querySelectorAll('[data-tp]').forEach(function(inp){
     const t = inp.dataset.tp, f = inp.dataset.tf;
@@ -1029,6 +1181,7 @@ async function sauverTarifs() {
   REGLAGES.assureur = document.getElementById('tf-assureur').value.trim();
   REGLAGES.police   = document.getElementById('tf-police').value.trim();
   REGLAGES.mediateur= document.getElementById('tf-mediateur').value.trim();
+  // tampon est géré séparément (chargerTampon / supprimerTampon), déjà dans REGLAGES
   TARIFS = REGLAGES;
   localStorage.setItem(TARIFS_KEY, JSON.stringify(REGLAGES));
   if (navigator.onLine) {
@@ -1222,7 +1375,9 @@ function lireEqsDepuisDom() {
     const e = EQS[parseInt(card.dataset.eqIdx)];
     if (!e) return;
     card.querySelectorAll('[data-f]').forEach(function(inp){ e[inp.dataset.f] = inp.value.trim ? inp.value.trim() : inp.value; });
-    e.accessoires = Array.from(card.querySelectorAll('[data-acc]:checked')).map(function(c){ return c.dataset.acc; });
+    const cochees = Array.from(card.querySelectorAll('[data-acc]:checked')).map(function(c){ return c.dataset.acc; });
+    const perso   = Array.from(card.querySelectorAll('[data-custom-acc]')).map(function(c){ return c.dataset.customAcc; });
+    e.accessoires = cochees.concat(perso);
   });
 }
 function renderEquipements() {
@@ -1233,9 +1388,17 @@ function renderEquipements() {
     const optsActifs = EQ_TYPES_ACTIFS.map(function(t){ return '<option value="' + t + '"' + (t === e.type ? ' selected' : '') + '>' + esc(typeLabel(t)) + '</option>'; }).join('');
     const optsLeg = EQ_TYPES.filter(function(t){ return !EQ_TYPES_ACTIFS.includes(t); }).map(function(t){ return '<option value="' + t + '"' + (t === e.type ? ' selected' : '') + '>' + esc(typeLabel(t)) + '</option>'; }).join('');
     const opts = optsActifs + (optsLeg ? '<option disabled>──────────</option>' + optsLeg : '');
+    const accPerso = (e.accessoires || []).filter(function(a){ return ACCESSOIRES.indexOf(a) === -1; });
     const acc = ACCESSOIRES.map(function(a){
-      return '<label style="text-transform:none;font-size:12px;color:var(--text);display:flex;align-items:center;gap:6px;font-weight:500;letter-spacing:0;"><input type="checkbox" style="width:auto;" data-acc="' + esc(a) + '"' + (e.accessoires.indexOf(a) !== -1 ? ' checked' : '') + '> ' + esc(a) + '</label>';
-    }).join('');
+      return '<label style="text-transform:none;font-size:12px;color:var(--text);display:flex;align-items:center;gap:6px;font-weight:500;letter-spacing:0;"><input type="checkbox" style="width:auto;" data-acc="' + esc(a) + '"' + ((e.accessoires||[]).indexOf(a) !== -1 ? ' checked' : '') + '> ' + esc(a) + '</label>';
+    }).join('')
+    + (accPerso.length ? '<div style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">'
+        + accPerso.map(function(a){ return '<span style="background:rgba(245,166,35,.15);border:1px solid var(--accent);border-radius:20px;padding:2px 10px;font-size:12px;color:var(--accent);display:inline-flex;align-items:center;gap:5px;" data-custom-acc="' + esc(a) + '">' + esc(a) + '<button type="button" onclick="supprimerAccPerso(this)" style="background:none;border:none;color:var(--accent);cursor:pointer;font-size:14px;line-height:1;padding:0;">×</button></span>'; }).join('')
+        + '</div>' : '')
+    + '<div style="grid-column:1/-1;display:flex;gap:6px;margin-top:6px;">'
+    + '<input type="text" id="acc-input-' + i + '" placeholder="Autre accessoire…" style="flex:1;padding:7px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:13px;" onkeydown="if(event.key===\'Enter\'){event.preventDefault();ajouterAccPerso(' + i + ')}">'
+    + '<button type="button" onclick="ajouterAccPerso(' + i + ')" style="padding:7px 14px;border-radius:8px;border:1px solid var(--accent);background:rgba(245,166,35,.1);color:var(--accent);font-size:18px;cursor:pointer;font-weight:700;">＋</button>'
+    + '</div>';
     const photos = (e.photos || []).map(function(p, j){
       return '<div style="position:relative;"><img src="' + esc(p.url || p.data) + '" style="width:70px;height:70px;object-fit:cover;border-radius:8px;border:1px solid var(--border);">'
         + '<button type="button" onclick="supprimerEqPhoto(' + i + ',' + j + ')" style="position:absolute;top:-6px;right:-6px;background:var(--red);color:#fff;border:none;border-radius:50%;width:20px;height:20px;font-size:11px;cursor:pointer;">✕</button></div>';
@@ -1259,6 +1422,28 @@ function renderEquipements() {
       + '</div>';
   }).join('');
   el.querySelectorAll('input[data-f],textarea[data-f],select[data-f="usage"]').forEach(function(inp){ inp.addEventListener('change', lireEqsDepuisDom); });
+}
+function ajouterAccPerso(i) {
+  const inp = document.getElementById('acc-input-' + i);
+  const val = (inp ? inp.value.trim() : '');
+  if (!val) return;
+  lireEqsDepuisDom();
+  if ((EQS[i].accessoires || []).indexOf(val) === -1) EQS[i].accessoires.push(val);
+  renderEquipements();
+  // Remettre le focus sur le champ du bon index
+  const ni = document.getElementById('acc-input-' + i);
+  if (ni) ni.focus();
+}
+function supprimerAccPerso(btn) {
+  const chip = btn.closest('[data-custom-acc]');
+  if (!chip) return;
+  const val = chip.dataset.customAcc;
+  const card = chip.closest('[data-eq-idx]');
+  const i = card ? parseInt(card.dataset.eqIdx) : -1;
+  if (i < 0) return;
+  lireEqsDepuisDom();
+  EQS[i].accessoires = (EQS[i].accessoires || []).filter(function(a){ return a !== val; });
+  renderEquipements();
 }
 function ajouterEqPhoto(i) {
   lireEqsDepuisDom();
@@ -2407,12 +2592,29 @@ async function construireContratPDF(c) {
   }
 
   // Signatures
-  saut(42); y += 4;
+  saut(50); y += 4;
   doc.setFontSize(8); doc.setFont('helvetica','normal'); doc.setTextColor(...GREY);
-  doc.text('Fait à ____________________, le ____ / ____ / ________', M, y); y += 8;
-  doc.text('Le CLIENT (nom, qualité, cachet)', M, y); doc.text('Le PRESTATAIRE - Harmonie Électricité', W-M-75, y); y += 4;
-  doc.text('Mention « Bon pour accord »', M, y); doc.text('Mathieu LARUICCI', W-M-75, y);
-  doc.setDrawColor(200,200,200); doc.rect(M, y+3, 80, 24); doc.rect(W-M-75, y+3, 75, 24); y += 32;
+  const lieuSig = c.signe_lieu ? c.signe_lieu : '____________________';
+  const dateSig = c.signe_le ? formatDate(c.signe_le) : '____ / ____ / ________';
+  doc.text('Fait à ' + lieuSig + ', le ' + dateSig, M, y); y += 8;
+  const bw2 = (W - 2*M - 6) / 2;
+  doc.text('Le CLIENT (nom, qualité, cachet)', M, y); doc.text('Le PRESTATAIRE — Harmonie Électricité', M + bw2 + 6, y); y += 4;
+  doc.text(pdfTxt('Mention « Lu et approuvé »'), M, y); doc.text('Mathieu LARUICCI', M + bw2 + 6, y);
+  if (c.signe_par) { doc.setTextColor(...DARK); doc.text(pdfTxt(c.signe_par + (c.signe_qualite ? '\n' + c.signe_qualite : '')), M, y + 4, {maxWidth: bw2 - 2}); doc.setTextColor(...GREY); }
+  doc.setDrawColor(200,200,200); doc.rect(M, y+3, bw2, 30, 'S'); doc.rect(M + bw2 + 6, y+3, bw2, 30, 'S');
+  // Signature client
+  if (c.signature_client) {
+    try { doc.addImage(c.signature_client, 'PNG', M + 2, y + 5, bw2 - 4, 22); } catch(e) {}
+  }
+  // Tampon Harmonie Électricité (depuis Réglages)
+  if (REGLAGES.tampon) {
+    try {
+      const tp = doc.getImageProperties(REGLAGES.tampon);
+      const tk = Math.min((bw2 - 4) / tp.width, 22 / tp.height);
+      doc.addImage(REGLAGES.tampon, 'PNG', M + bw2 + 8, y + 5, tp.width * tk, tp.height * tk);
+    } catch(e) {}
+  }
+  y += 36;
 
   // Annexe Photos (si présentes) — avant les annexes légales
   const photos = [];
@@ -2478,6 +2680,188 @@ async function construireContratPDF(c) {
 
 function nomFichierContrat(c) {
   return (c.statut === 'proposition' ? 'Proposition_' : 'Contrat_') + c.numero + '_' + (c.client || '').replace(/[^\w\-]+/g, '_') + '.pdf';
+}
+
+// ═══════════════════════════════════════════════════════════
+//  SIGNATURE CONTRAT
+// ═══════════════════════════════════════════════════════════
+let _sigContratCtx = null, _sigContratDrawing = false, _sigContratEmpty = true;
+
+function ouvrirSignatureContrat() {
+  const c = currentContrat;
+  if (!c) return;
+  showPage('signature');
+  setSigTab('ici', document.querySelector('#sig-tabs .mtab'));
+  // Pré-remplir
+  document.getElementById('sig-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('sig-nom').value = c.client || '';
+  document.getElementById('sig-lieu').value = '';
+  document.getElementById('sig-qualite').value = c.type_client === 'copro' ? 'Président du conseil syndical' : '';
+  // Afficher sig existante si déjà signé
+  const sigDiv = document.getElementById('sig-existante');
+  if (c.signature_client) {
+    document.getElementById('sig-existante-img').src = c.signature_client;
+    document.getElementById('sig-existante-info').textContent = (c.signe_par || '') + (c.signe_le ? ' — ' + formatDate(c.signe_le) : '');
+    sigDiv.style.display = '';
+  } else {
+    sigDiv.style.display = 'none';
+  }
+  // Vérifier si déjà signé à distance
+  if (c.token_signature) verifierSignatureDistante();
+  setTimeout(initSigContratCanvas, 50);
+}
+
+function setSigTab(tab, btn) {
+  document.querySelectorAll('#sig-tabs .mtab').forEach(function(b){ b.classList.remove('active'); });
+  if (btn) btn.classList.add('active');
+  document.getElementById('sig-tab-ici').style.display      = tab === 'ici' ? '' : 'none';
+  document.getElementById('sig-tab-distance').style.display = tab === 'distance' ? '' : 'none';
+  if (tab === 'distance') verifierSignatureDistante();
+}
+
+function initSigContratCanvas() {
+  const canvas = document.getElementById('sig-canvas-contrat');
+  if (!canvas) return;
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width  = rect.width * dpr;
+  canvas.height = 140 * dpr;
+  _sigContratCtx = canvas.getContext('2d');
+  _sigContratCtx.scale(dpr, dpr);
+  _sigContratCtx.strokeStyle = '#f5a623';
+  _sigContratCtx.lineWidth = 2.5;
+  _sigContratCtx.lineCap = 'round';
+  _sigContratEmpty = true;
+  const hint = document.getElementById('sig-canvas-hint');
+  function getPos(e) {
+    const r = canvas.getBoundingClientRect();
+    const src = e.touches ? e.touches[0] : e;
+    return { x: (src.clientX - r.left), y: (src.clientY - r.top) };
+  }
+  function start(e) { e.preventDefault(); _sigContratDrawing = true; _sigContratEmpty = false; if (hint) hint.style.display = 'none'; const p = getPos(e); _sigContratCtx.beginPath(); _sigContratCtx.moveTo(p.x, p.y); }
+  function move(e) { if (!_sigContratDrawing) return; e.preventDefault(); const p = getPos(e); _sigContratCtx.lineTo(p.x, p.y); _sigContratCtx.stroke(); }
+  function end()  { _sigContratDrawing = false; }
+  canvas.addEventListener('mousedown', start); canvas.addEventListener('mousemove', move); canvas.addEventListener('mouseup', end);
+  canvas.addEventListener('touchstart', start, {passive:false}); canvas.addEventListener('touchmove', move, {passive:false}); canvas.addEventListener('touchend', end);
+}
+
+function effacerSigContrat() {
+  const canvas = document.getElementById('sig-canvas-contrat');
+  if (!canvas || !_sigContratCtx) return;
+  _sigContratCtx.clearRect(0, 0, canvas.width, canvas.height);
+  _sigContratEmpty = true;
+  const hint = document.getElementById('sig-canvas-hint');
+  if (hint) hint.style.display = '';
+}
+
+function importerSigContrat(ev) {
+  const file = ev.target.files[0]; ev.target.value = '';
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const img = new Image();
+    img.onload = function() {
+      const canvas = document.getElementById('sig-canvas-contrat');
+      if (!canvas || !_sigContratCtx) return;
+      _sigContratCtx.clearRect(0, 0, canvas.width, canvas.height);
+      const rect = canvas.getBoundingClientRect();
+      const k = Math.min(rect.width / img.width, 140 / img.height);
+      const iw = img.width * k, ih = img.height * k;
+      _sigContratCtx.drawImage(img, (rect.width - iw)/2, (140 - ih)/2, iw, ih);
+      _sigContratEmpty = false;
+      const hint = document.getElementById('sig-canvas-hint');
+      if (hint) hint.style.display = 'none';
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+async function validerSignatureContrat() {
+  const canvas = document.getElementById('sig-canvas-contrat');
+  const nom    = document.getElementById('sig-nom').value.trim();
+  const lieu   = document.getElementById('sig-lieu').value.trim();
+  const date   = document.getElementById('sig-date').value;
+  if (_sigContratEmpty && !canvas) { toast('⚠️ Veuillez signer ou importer une signature'); return; }
+  const sigData = canvas ? canvas.toDataURL('image/png') : null;
+  currentContrat.signature_client = sigData;
+  currentContrat.signe_par        = nom;
+  currentContrat.signe_qualite    = document.getElementById('sig-qualite').value.trim();
+  currentContrat.signe_le         = date;
+  currentContrat.signe_lieu       = lieu;
+  if (currentContrat.statut === 'proposition') {
+    currentContrat.statut = 'actif';
+    currentContrat.debut  = date;
+    const fin = new Date(date); fin.setFullYear(fin.getFullYear() + 1);
+    currentContrat.fin = fin.toISOString().split('T')[0];
+  }
+  currentContrat.updatedAt = Date.now();
+  await sauvegarderContrats();
+  toast('✅ Signature enregistrée !');
+  showPage('detail');
+  ouvrirDetail(currentContrat.id);
+}
+
+async function genererLienSignature() {
+  const c = currentContrat;
+  if (!c) return;
+  if (!c.token_signature) {
+    c.token_signature = 'SIG_' + Date.now() + '_' + Math.random().toString(36).slice(2,9);
+    c.updatedAt = Date.now();
+    await sauvegarderContrats();
+  }
+  const url = 'https://laruiccim-droid.github.io/harmonie-electricite/signer.html?type=contrat&token=' + c.token_signature;
+  document.getElementById('sig-lien-url').value = url;
+  document.getElementById('sig-lien-wrap').style.display = '';
+  document.getElementById('btn-gen-lien').style.display = 'none';
+  verifierSignatureDistante();
+}
+
+function copierLien() {
+  const inp = document.getElementById('sig-lien-url');
+  if (!inp) return;
+  navigator.clipboard.writeText(inp.value).then(function(){ toast('📋 Lien copié !'); }).catch(function(){ inp.select(); document.execCommand('copy'); toast('📋 Lien copié !'); });
+}
+
+function partagerLien() {
+  const url = document.getElementById('sig-lien-url').value;
+  if (navigator.share) {
+    navigator.share({ title: 'Signature du contrat — Harmonie Électricité', text: 'Bonjour, veuillez signer votre contrat d\'entretien :', url: url });
+  } else {
+    window.open('https://wa.me/?text=' + encodeURIComponent('Bonjour, veuillez signer votre contrat d\'entretien Harmonie Électricité : ' + url));
+  }
+}
+
+async function verifierSignatureDistante() {
+  const c = currentContrat;
+  if (!c || !c.token_signature) return;
+  const statusDiv = document.getElementById('sig-distance-status');
+  if (statusDiv) statusDiv.textContent = '🔄 Vérification…';
+  try {
+    const r = await fetch(SUPA_URL + '/rest/v1/notes?id=eq.' + encodeURIComponent('sig_' + c.token_signature), { headers: SB_H });
+    if (!r.ok) throw new Error();
+    const rows = await r.json();
+    if (rows && rows[0] && rows[0].payload && rows[0].payload.signe) {
+      const p = rows[0].payload;
+      currentContrat.signature_client = p.signature;
+      currentContrat.signe_par        = p.nom;
+      currentContrat.signe_qualite    = p.qualite;
+      currentContrat.signe_le         = p.date;
+      currentContrat.signe_lieu       = p.lieu;
+      if (currentContrat.statut === 'proposition') {
+        currentContrat.statut = 'actif';
+        currentContrat.debut  = p.date;
+        const fin = new Date(p.date); fin.setFullYear(fin.getFullYear() + 1);
+        currentContrat.fin = fin.toISOString().split('T')[0];
+      }
+      currentContrat.updatedAt = Date.now();
+      await sauvegarderContrats();
+      if (statusDiv) statusDiv.innerHTML = '<span style="color:var(--green);">✅ Signé par ' + esc(p.nom) + ' le ' + formatDate(p.date) + '</span>';
+      toast('✅ Contrat signé à distance !');
+    } else {
+      if (statusDiv) statusDiv.textContent = '⏳ En attente de signature…';
+    }
+  } catch(e) { if (statusDiv) statusDiv.textContent = ''; }
 }
 
 async function exporterContratPDF(c) {
