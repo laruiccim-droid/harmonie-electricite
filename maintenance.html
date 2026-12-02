@@ -949,19 +949,18 @@ async function sauvegarderContrats() {
 async function chargerClients() {
   if (!navigator.onLine) return; // Pas de clients hors ligne — recherche désactivée
   try {
-    const r = await fetch(SUPA_URL + '/rest/v1/clients?select=id,payload,phone,email,name,address', {
+    const r = await fetch(SUPA_URL + '/rest/v1/clients?select=id,payload', {
       headers: { 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + SUPA_KEY }
     });
     if (r.ok) {
       const rows = await r.json();
-      CLIENTS_M = rows.map(function(r){
-        const p = r.payload || {};
-        // Fusionner colonnes directes + payload (colonnes directes en fallback)
-        return Object.assign({ id: r.id }, p, {
-          phone: p.phone || r.phone || '',
-          email: p.email || r.email || '',
-          name:  p.name  || p.nom  || r.name || '',
-          address: p.address || p.adresse || r.address || '',
+      CLIENTS_M = rows.map(function(row){
+        const p = row.payload || {};
+        return Object.assign({ id: row.id }, p, {
+          phone: p.phone || p.tel || p.telephone || '',
+          email: p.email || p.mail || '',
+          name:  p.name  || p.nom  || '',
+          address: p.addressIntervention || p.address || p.adresse || '',
         });
       });
       // Cacher les clients en localStorage pour usage offline
