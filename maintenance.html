@@ -104,28 +104,48 @@ textarea{resize:vertical;min-height:70px;}
   <button class="fab" onclick="ouvrirNouveauContrat()" title="Nouveau contrat">+</button>
 </div>
 
-<!-- ═══════════════════════════════════════ RÉGLAGES TARIFS ══════ -->
+<!-- ═══════════════════════════════════════ RÉGLAGES CONTRATS ═══ -->
 <div id="page-tarifs" class="page">
   <div class="topbar">
     <button class="back-btn" onclick="fermerTarifs()">← Retour</button>
-    <h1 style="flex:1;">⚙️ Tarifs contrats</h1>
+    <h1 style="flex:1;">⚙️ Réglages contrats</h1>
   </div>
   <div style="padding:0 16px;">
     <div class="card">
-      <label>Forfait déplacement annuel HT (€)</label>
-      <input id="tf-depla" type="number" step="1" style="margin-bottom:10px;">
-      <div class="grid2" style="gap:8px;margin-bottom:6px;">
-        <div><label>Coef. 2ᵉ équipement</label><input id="tf-coef2" type="number" step="0.05"></div>
-        <div><label>Coef. 3ᵉ et suivants</label><input id="tf-coef3" type="number" step="0.05"></div>
-      </div>
-      <div style="font-size:11px;color:var(--muted);">Prix = déplacement + Σ prix de base × coefficient. Les équipements sont triés du plus cher au moins cher.</div>
+      <div style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;margin-bottom:10px;">🔩 Types d'équipement — Prix HT/an · Temps/visite (min) · Consommables/an (€)</div>
+      <div id="tf-types-cdc"></div>
     </div>
     <div class="card">
-      <div style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;margin-bottom:10px;">Prix de base par équipement (HT/an)</div>
-      <div id="tf-types"></div>
+      <div style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;margin-bottom:10px;">📍 Zones de déplacement — Déplacement HT/visite (2 visites/an comptées)</div>
+      <div id="tf-zones-cdc"></div>
     </div>
-    <button class="btn btn-primary" onclick="sauverTarifs()">💾 Enregistrer les tarifs</button>
-    <div style="font-size:11px;color:var(--muted);text-align:center;">Les propositions déjà enregistrées gardent leur prix.</div>
+    <div class="card">
+      <div style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;margin-bottom:10px;">⚙️ Paramètres de calcul du coût (réservé Mathieu)</div>
+      <div class="grid2" style="gap:8px;margin-bottom:8px;">
+        <div><label>Taux horaire (€/h HT)</label><input id="tf-taux-h" type="number" step="1"></div>
+        <div><label>Coût véhicule (€/km)</label><input id="tf-cout-km" type="number" step="0.05"></div>
+      </div>
+      <div class="grid2" style="gap:8px;margin-bottom:8px;">
+        <div><label>Temps admin/visite (min)</label><input id="tf-t-admin" type="number" step="5"></div>
+        <div><label>Minimum par contrat (€ HT)</label><input id="tf-minimum" type="number" step="10"></div>
+      </div>
+      <div class="grid2" style="gap:8px;margin-bottom:4px;">
+        <div><label>Dégressivité dès le 3ᵉ (%)</label><input id="tf-degressi" type="number" step="1" min="0" max="50"></div>
+        <div><label>Réduction tournée (%)</label><input id="tf-r-tournee" type="number" step="5" min="0" max="100"></div>
+      </div>
+      <div style="font-size:11px;color:var(--muted);">Formule : max(minimum, Σ(prix_i × dégressi) + 2 × déplacement_zone)</div>
+    </div>
+    <div class="card">
+      <div style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;margin-bottom:10px;">📋 Informations légales (obligatoires avant 1er envoi)</div>
+      <label>Assureur RC Pro</label>
+      <input id="tf-assureur" type="text" placeholder="ex : AXA Assurances" style="margin-bottom:8px;">
+      <label>N° de police RC Pro</label>
+      <input id="tf-police" type="text" placeholder="ex : 123456789" style="margin-bottom:8px;">
+      <label>Médiateur de la consommation</label>
+      <input id="tf-mediateur" type="text" placeholder="Nom, adresse, site web du médiateur">
+    </div>
+    <button class="btn btn-primary" onclick="sauverTarifs()">💾 Enregistrer les réglages</button>
+    <div style="font-size:11px;color:var(--muted);text-align:center;margin-bottom:16px;">Les propositions déjà enregistrées gardent leur prix.</div>
   </div>
 </div>
 
@@ -156,13 +176,11 @@ textarea{resize:vertical;min-height:70px;}
           <input id="cf-email" type="email" placeholder="client@…">
         </div>
       </div>
-      <label>Adresse d'intervention</label>
-      <input id="cf-adresse" type="text" placeholder="Adresse complète" style="margin-bottom:8px;">
     </div>
 
-    <!-- Type de client / site -->
+    <!-- Type de client / TVA -->
     <div class="card">
-      <div style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;margin-bottom:10px;">🏢 Type de client & site</div>
+      <div style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;margin-bottom:10px;">🏢 Type de client</div>
       <div class="grid2" style="gap:8px;margin-bottom:8px;">
         <div>
           <label>Type de client</label>
@@ -181,12 +199,30 @@ textarea{resize:vertical;min-height:70px;}
           </select>
         </div>
       </div>
-      <div id="cf-syndic-bloc" style="display:none;margin-bottom:8px;">
+      <div id="cf-syndic-bloc" style="display:none;">
         <label>Syndic représentant</label>
         <input id="cf-syndic" type="text" placeholder="Nom du syndic, adresse, e-mail">
       </div>
+    </div>
+
+    <!-- Site d'intervention -->
+    <div class="card">
+      <div style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;margin-bottom:10px;">📍 Site d'intervention</div>
       <label>Nom du site / bâtiment</label>
       <input id="cf-site" type="text" placeholder="ex : Résidence Les Tilleuls — Bât. B" style="margin-bottom:8px;">
+      <label>Adresse d'intervention *</label>
+      <div style="position:relative;margin-bottom:4px;">
+        <input id="cf-adresse" type="text" placeholder="Saisir une adresse…" autocomplete="off" oninput="autocompleteAdresse(this.value)" style="margin-bottom:0;">
+        <div id="cf-adresse-dd" style="display:none;position:absolute;top:100%;left:0;right:0;z-index:999;background:var(--surface2);border:1px solid var(--border);border-radius:8px;max-height:200px;overflow-y:auto;"></div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;font-size:12px;">
+        <span id="cf-zone-info" style="color:var(--muted);">Zone : — · Distance : —</span>
+        <button type="button" onclick="recalcDistance()" style="background:none;border:1px solid var(--border);border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer;">🔄 Recalculer</button>
+      </div>
+      <input type="hidden" id="cf-lat">
+      <input type="hidden" id="cf-lng">
+      <input type="hidden" id="cf-km">
+      <input type="hidden" id="cf-zone">
       <label>Accès / contact sur place</label>
       <input id="cf-acces" type="text" placeholder="Code portail, gardien, téléphone…">
     </div>
@@ -209,9 +245,10 @@ textarea{resize:vertical;min-height:70px;}
         <button type="button" onclick="ouvrirTarifs()" style="background:none;border:none;color:var(--accent);font-size:12px;cursor:pointer;">⚙️ Tarifs</button>
       </div>
       <div id="cf-prix-detail" style="font-size:13px;"></div>
+      <div id="cf-cout-marge" style="display:none;background:var(--surface2);border-radius:8px;padding:8px;margin-top:8px;font-size:12px;"></div>
       <div class="grid2" style="gap:8px;margin-top:10px;">
         <div>
-          <label>Prix forcé HT (optionnel)</label>
+          <label>Prix cible TTC (optionnel)</label>
           <input id="cf-prix-force" type="number" step="1" placeholder="auto" oninput="majPrixContrat()">
         </div>
         <div>
@@ -250,9 +287,20 @@ textarea{resize:vertical;min-height:70px;}
       </div>
       <div class="grid2" style="gap:8px;margin-bottom:8px;">
         <div>
-          <label>Remise dépannages (%)</label>
+          <label>Remise dépannages — type</label>
+          <select id="cf-remise-type">
+            <option value="aucune">Aucune remise</option>
+            <option value="mo">% sur main-d'œuvre</option>
+            <option value="depla">% sur déplacement</option>
+          </select>
+        </div>
+        <div>
+          <label>Valeur remise (%)</label>
           <input id="cf-remise" type="number" min="0" max="50" step="1" placeholder="0">
         </div>
+      </div>
+      <div class="grid2" style="gap:8px;margin-bottom:8px;">
+        <div></div>
         <div>
           <label>Validité proposition (jours)</label>
           <input id="cf-validite" type="number" min="1" step="1" value="30">
@@ -847,22 +895,73 @@ function renderContratsList() {
 // ═══════════════════════════════════════════════════════════
 //  CRÉER / ÉDITER CONTRAT
 // ═══════════════════════════════════════════════════════════
-// ── Tarifs (paramétrables, stockés localStorage + Supabase notes) ──
-const TARIFS_KEY = 'he_maint_tarifs';
-const EQ_TYPES = ['portail_coulissant','portail_battant','porte_garage','barriere','porte_pietonne','interphone','alarme','videosurveillance','autre'];
-const TARIFS_DEFAUT = {
-  deplacement: 90, coef2: 0.85, coef3: 0.75,
-  prix: { portail_coulissant: 240, portail_battant: 240, porte_garage: 240, barriere: 160, porte_pietonne: 220, interphone: 120, alarme: 150, videosurveillance: 150, autre: 150 }
+// ── Réglages contrats CDC (paramétrables, stockés localStorage + Supabase notes) ──
+const TARIFS_KEY = 'he_maint_reglages_v2';
+
+// 5 types CDC + legacy backward-compat
+const EQ_TYPES = [
+  'barriere','portail_motorise','porte_garage_indiv','porte_garage_coll','porte_garage_coll_gt',
+  // legacy — conservés pour anciens contrats
+  'portail_coulissant','portail_battant','porte_garage','porte_pietonne','interphone','alarme','videosurveillance','autre'
+];
+const EQ_TYPES_ACTIFS = ['barriere','portail_motorise','porte_garage_indiv','porte_garage_coll','porte_garage_coll_gt'];
+
+// Zones CDC : [libellé, km_min, km_max, déplacement_HT_par_visite]
+const ZONES_CDC = [
+  { id: 'Z1', label: '< 15 km',    km_min:  0, km_max:  15, depla: 35 },
+  { id: 'Z2', label: '15 – 35 km', km_min: 15, km_max:  35, depla: 50 },
+  { id: 'Z3', label: '35 – 60 km', km_min: 35, km_max:  60, depla: 100 },
+  { id: 'Z4', label: '> 60 km',    km_min: 60, km_max: Infinity, depla: 140 },
+];
+
+// Défauts CDC : prix HT/an, temps visite (min), consommables HT/an
+const EQ_CDC_DEFAUT = {
+  barriere:            { prix: 150, temps: 45, conso: 10 },
+  portail_motorise:    { prix: 170, temps: 60, conso: 10 },
+  porte_garage_indiv:  { prix: 150, temps: 45, conso: 10 },
+  porte_garage_coll:   { prix: 230, temps: 75, conso: 15 },
+  porte_garage_coll_gt:{ prix: 270, temps: 90, conso: 15 },
+  // legacy fallback
+  portail_coulissant:  { prix: 170, temps: 60, conso: 10 },
+  portail_battant:     { prix: 170, temps: 60, conso: 10 },
+  porte_garage:        { prix: 150, temps: 45, conso: 10 },
+  porte_pietonne:      { prix: 150, temps: 45, conso: 10 },
+  interphone:          { prix: 120, temps: 30, conso:  5 },
+  alarme:              { prix: 150, temps: 45, conso:  5 },
+  videosurveillance:   { prix: 150, temps: 45, conso:  5 },
+  autre:               { prix: 150, temps: 45, conso: 10 },
+};
+
+const REGLAGES_DEFAUT = {
+  taux_h: 57,         // €/h HT
+  cout_km: 0.60,      // €/km
+  t_admin: 15,        // min/visite
+  minimum: 250,       // € HT
+  degressi: 10,       // % à partir du 3ème équipement
+  r_tournee: 50,      // % réduction tournée (non utilisé dans le prix proposé)
+  assureur: '', police: '', mediateur: '',
+  types: JSON.parse(JSON.stringify(EQ_CDC_DEFAUT)),
+  zones: JSON.parse(JSON.stringify(ZONES_CDC)),
 };
 const ACCESSOIRES = ['Photocellules','Feu clignotant','Barre palpeuse','Boucle de détection','Récepteur radio','Contacteur à clé','Digicode / lecteur badge','Batterie de secours','Éclairage de zone','Radar / détecteur'];
-let TARIFS = JSON.parse(JSON.stringify(TARIFS_DEFAUT));
-let EQS = [];            // équipements en cours d'édition
+let REGLAGES = JSON.parse(JSON.stringify(REGLAGES_DEFAUT));
+let TARIFS = REGLAGES; // alias backward-compat
+let EQS = [];
 let eqPhotoTarget = null;
+
+// Yenne HQ
+const HQ_LAT = 45.7256, HQ_LNG = 5.7544;
 
 function chargerTarifsLocal() {
   try {
     const t = JSON.parse(localStorage.getItem(TARIFS_KEY) || 'null');
-    if (t) TARIFS = Object.assign({}, TARIFS_DEFAUT, t, { prix: Object.assign({}, TARIFS_DEFAUT.prix, t.prix || {}) });
+    if (t) {
+      REGLAGES = Object.assign({}, REGLAGES_DEFAUT, t, {
+        types: Object.assign({}, REGLAGES_DEFAUT.types, t.types || {}),
+        zones: (t.zones && t.zones.length) ? t.zones : JSON.parse(JSON.stringify(ZONES_CDC)),
+      });
+      TARIFS = REGLAGES;
+    }
   } catch(e) {}
 }
 async function chargerTarifs() {
@@ -872,7 +971,7 @@ async function chargerTarifs() {
     const r = await fetch(SUPA_URL + '/rest/v1/notes?id=eq.' + TARIFS_KEY + '&select=payload', { headers: { 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + SUPA_KEY } });
     if (r.ok) {
       const rows = await r.json();
-      if (rows && rows[0] && rows[0].payload && rows[0].payload.prix) {
+      if (rows && rows[0] && rows[0].payload) {
         localStorage.setItem(TARIFS_KEY, JSON.stringify(rows[0].payload));
         chargerTarifsLocal();
       }
@@ -882,51 +981,126 @@ async function chargerTarifs() {
 let _tarifsRetour = 'list';
 function ouvrirTarifs() {
   _tarifsRetour = document.getElementById('page-contrat').classList.contains('active') ? 'contrat' : 'list';
-  document.getElementById('tf-depla').value = TARIFS.deplacement;
-  document.getElementById('tf-coef2').value = TARIFS.coef2;
-  document.getElementById('tf-coef3').value = TARIFS.coef3;
-  document.getElementById('tf-types').innerHTML = EQ_TYPES.map(function(t){
-    return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;"><div style="flex:1;font-size:13px;">' + esc(typeLabel(t)) + '</div>'
-      + '<input data-tf="' + t + '" type="number" step="1" value="' + (TARIFS.prix[t] || 0) + '" style="width:90px;"></div>';
+  // types CDC actifs
+  document.getElementById('tf-types-cdc').innerHTML = EQ_TYPES_ACTIFS.map(function(t){
+    const d = REGLAGES.types[t] || {};
+    return '<div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">'
+      + '<div style="flex:1;font-size:12px;">' + esc(typeLabel(t)) + '</div>'
+      + '<input data-tp="' + t + '" data-tf="prix" type="number" step="1" value="' + (d.prix||0) + '" style="width:70px;" placeholder="€">'
+      + '<input data-tp="' + t + '" data-tf="temps" type="number" step="5" value="' + (d.temps||0) + '" style="width:60px;" placeholder="min">'
+      + '<input data-tp="' + t + '" data-tf="conso" type="number" step="1" value="' + (d.conso||0) + '" style="width:60px;" placeholder="conso">'
+      + '</div>';
+  }).join('') + '<div style="font-size:11px;color:var(--muted);">Prix € HT/an · Temps min/visite · Consommables €/an</div>';
+  // zones
+  document.getElementById('tf-zones-cdc').innerHTML = REGLAGES.zones.map(function(z, i){
+    return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">'
+      + '<div style="flex:1;font-size:12px;">' + esc(z.id) + ' — ' + esc(z.label) + '</div>'
+      + '<input data-zi="' + i + '" type="number" step="1" value="' + z.depla + '" style="width:80px;" placeholder="€"> €/visite'
+      + '</div>';
   }).join('');
+  // paramètres
+  document.getElementById('tf-taux-h').value = REGLAGES.taux_h;
+  document.getElementById('tf-cout-km').value = REGLAGES.cout_km;
+  document.getElementById('tf-t-admin').value = REGLAGES.t_admin;
+  document.getElementById('tf-minimum').value = REGLAGES.minimum;
+  document.getElementById('tf-degressi').value = REGLAGES.degressi;
+  document.getElementById('tf-r-tournee').value = REGLAGES.r_tournee;
+  document.getElementById('tf-assureur').value = REGLAGES.assureur || '';
+  document.getElementById('tf-police').value = REGLAGES.police || '';
+  document.getElementById('tf-mediateur').value = REGLAGES.mediateur || '';
   showPage('tarifs');
 }
 function fermerTarifs() { showPage(_tarifsRetour); }
 async function sauverTarifs() {
-  TARIFS.deplacement = parseFloat(document.getElementById('tf-depla').value) || 0;
-  TARIFS.coef2 = parseFloat(document.getElementById('tf-coef2').value) || 1;
-  TARIFS.coef3 = parseFloat(document.getElementById('tf-coef3').value) || 1;
-  document.querySelectorAll('[data-tf]').forEach(function(i){ TARIFS.prix[i.dataset.tf] = parseFloat(i.value) || 0; });
-  localStorage.setItem(TARIFS_KEY, JSON.stringify(TARIFS));
+  document.querySelectorAll('[data-tp]').forEach(function(inp){
+    const t = inp.dataset.tp, f = inp.dataset.tf;
+    if (!REGLAGES.types[t]) REGLAGES.types[t] = {};
+    REGLAGES.types[t][f] = parseFloat(inp.value) || 0;
+  });
+  document.querySelectorAll('[data-zi]').forEach(function(inp){
+    REGLAGES.zones[parseInt(inp.dataset.zi)].depla = parseFloat(inp.value) || 0;
+  });
+  REGLAGES.taux_h   = parseFloat(document.getElementById('tf-taux-h').value) || 57;
+  REGLAGES.cout_km  = parseFloat(document.getElementById('tf-cout-km').value) || 0.6;
+  REGLAGES.t_admin  = parseFloat(document.getElementById('tf-t-admin').value) || 15;
+  REGLAGES.minimum  = parseFloat(document.getElementById('tf-minimum').value) || 250;
+  REGLAGES.degressi = parseFloat(document.getElementById('tf-degressi').value) || 10;
+  REGLAGES.r_tournee= parseFloat(document.getElementById('tf-r-tournee').value) || 50;
+  REGLAGES.assureur = document.getElementById('tf-assureur').value.trim();
+  REGLAGES.police   = document.getElementById('tf-police').value.trim();
+  REGLAGES.mediateur= document.getElementById('tf-mediateur').value.trim();
+  TARIFS = REGLAGES;
+  localStorage.setItem(TARIFS_KEY, JSON.stringify(REGLAGES));
   if (navigator.onLine) {
-    try { await fetch(SUPA_URL + '/rest/v1/notes', { method: 'POST', headers: SB_H, body: JSON.stringify({ id: TARIFS_KEY, payload: Object.assign({ updatedAt: Date.now() }, TARIFS) }) }); } catch(e) {}
+    try { await fetch(SUPA_URL + '/rest/v1/notes', { method: 'POST', headers: SB_H, body: JSON.stringify({ id: TARIFS_KEY, payload: Object.assign({ updatedAt: Date.now() }, REGLAGES) }) }); } catch(e) {}
   }
-  toast('✅ Tarifs enregistrés');
+  toast('✅ Réglages enregistrés');
   fermerTarifs();
   majPrixContrat();
 }
 
-// ── Calcul du prix ──
-function calculerPrix(eqs, tvaRate) {
-  const tri = eqs.map(function(e, i){ return { i: i, type: e.type, base: TARIFS.prix[e.type] || 0 }; })
-    .sort(function(a, b){ return b.base - a.base; });
+// ── Utilitaires géo / zone ──
+function zonePourKm(km) {
+  const kk = parseFloat(km) || 0;
+  return (REGLAGES.zones || ZONES_CDC).find(function(z){ return kk >= z.km_min && kk < z.km_max; }) || ZONES_CDC[0];
+}
+function deplaPourKm(km) { return zonePourKm(km).depla; }
+
+// ── Calcul prix CDC ──
+// Formule : max(minimum, Σ(prix_i × dégressi) + 2 × déplacement_zone)
+// Tri décroissant par prix. Rang 1-2 : ×1. Rang ≥3 : ×(1 - degressi/100).
+function calcPrixCDC(eqs, km) {
+  if (!eqs.length) return { lignes: [], deplacement: 0, totalCalcule: 0 };
+  const coefDeg = 1 - (REGLAGES.degressi || 10) / 100;
+  const tri = eqs.map(function(e, i){
+    const d = REGLAGES.types[e.type] || EQ_CDC_DEFAUT[e.type] || { prix: 150 };
+    return { i: i, type: e.type, base: d.prix };
+  }).sort(function(a, b){ return b.base - a.base; });
   const lignes = [];
   tri.forEach(function(l, rang) {
-    const coef = rang === 0 ? 1 : rang === 1 ? TARIFS.coef2 : TARIFS.coef3;
+    const coef = rang < 2 ? 1 : coefDeg;
     lignes.push({ idx: l.i, type: l.type, base: l.base, coef: coef, prix: Math.round(l.base * coef * 100) / 100 });
   });
   lignes.sort(function(a, b){ return a.idx - b.idx; });
-  const depla = eqs.length ? TARIFS.deplacement : 0;
-  const total = Math.ceil(depla + lignes.reduce(function(s, l){ return s + l.prix; }, 0));
-  return { deplacement: depla, lignes: lignes, totalCalcule: total, tva: tvaRate };
+  const depla = deplaPourKm(km);
+  const somme = lignes.reduce(function(s, l){ return s + l.prix; }, 0);
+  const totalBrut = somme + 2 * depla;
+  const totalCalcule = Math.max(REGLAGES.minimum || 250, Math.ceil(totalBrut));
+  return { lignes: lignes, deplacement: depla, totalCalcule: totalCalcule, zone: zonePourKm(km) };
+}
+
+// ── Calcul coût réel ──
+function calcCoutCDC(eqs, km) {
+  const T = (REGLAGES.taux_h || 57) / 60; // €/min
+  const k = REGLAGES.cout_km || 0.60;
+  const tAdmin = REGLAGES.t_admin || 15;
+  const kmN = parseFloat(km) || 0;
+  let coutEqs = 0;
+  eqs.forEach(function(e){
+    const d = REGLAGES.types[e.type] || EQ_CDC_DEFAUT[e.type] || { temps: 45, conso: 10 };
+    coutEqs += 2 * d.temps * T + (d.conso || 0); // 2 visites/an
+  });
+  const coutAdmin = 2 * tAdmin * T;
+  const coutDeplacement = 2 * (kmN * k + (kmN / 60) * (REGLAGES.taux_h || 57)); // h ≈ km/60
+  return Math.round(coutEqs + coutAdmin + coutDeplacement);
 }
 
 function prixFinal() {
   const tva = parseFloat(document.getElementById('cf-tva').value) || 20;
-  const calc = calculerPrix(EQS, tva);
-  const force = parseFloat(document.getElementById('cf-prix-force').value);
-  calc.prixForce = isNaN(force) ? null : force;
-  calc.totalHT = calc.prixForce !== null ? calc.prixForce : calc.totalCalcule;
+  const km = parseFloat(document.getElementById('cf-km').value) || 0;
+  const calc = calcPrixCDC(EQS, km);
+  calc.tva = tva;
+  // prix cible TTC → retro-calcul HT
+  const cibleTTC = parseFloat(document.getElementById('cf-prix-force').value);
+  if (!isNaN(cibleTTC) && cibleTTC > 0) {
+    calc.prixCibleTTC = cibleTTC;
+    calc.totalHT = Math.round(cibleTTC / (1 + tva / 100) * 100) / 100;
+  } else {
+    calc.prixCibleTTC = null;
+    calc.totalHT = calc.totalCalcule;
+  }
+  calc.cout = calcCoutCDC(EQS, km);
+  calc.marge = calc.totalHT - calc.cout;
   return calc;
 }
 
@@ -934,22 +1108,34 @@ function majPrixContrat() {
   const el = document.getElementById('cf-prix-detail');
   if (!el) return;
   const p = prixFinal();
-  const typeClient = document.getElementById('cf-type-client').value;
-  document.getElementById('cf-syndic-bloc').style.display = typeClient === 'copro' ? 'block' : 'none';
+  const typeClient = document.getElementById('cf-type-client') && document.getElementById('cf-type-client').value;
+  if (document.getElementById('cf-syndic-bloc')) document.getElementById('cf-syndic-bloc').style.display = typeClient === 'copro' ? 'block' : 'none';
   if (!EQS.length) { el.innerHTML = '<div style="color:var(--muted);">Ajoute au moins un équipement.</div>'; document.getElementById('cf-tarif').value = ''; return; }
-  let h = '<div style="display:flex;justify-content:space-between;padding:3px 0;"><span>Forfait déplacement (visites)</span><span>' + p.deplacement.toFixed(2) + ' €</span></div>';
+  const kmN = parseFloat(document.getElementById('cf-km').value) || 0;
+  const zoneInfo = kmN > 0 ? p.zone.id + ' — ' + p.zone.label + ' (' + kmN.toFixed(0) + ' km)' : '— (adresse non renseignée)';
+  let h = '<div style="display:flex;justify-content:space-between;padding:3px 0;font-size:12px;color:var(--muted);"><span>Zone ' + zoneInfo + ' · 2 × déplacement</span><span>' + (2 * p.deplacement).toFixed(0) + ' €</span></div>';
   p.lignes.forEach(function(l) {
     const e = EQS[l.idx];
-    h += '<div style="display:flex;justify-content:space-between;padding:3px 0;"><span>' + esc(typeLabel(l.type)) + (e.emplacement ? ' <span style="color:var(--muted);">· ' + esc(e.emplacement) + '</span>' : '')
-      + (l.coef !== 1 ? ' <span style="color:var(--green);font-size:11px;">×' + l.coef + '</span>' : '') + '</span><span>' + l.prix.toFixed(2) + ' €</span></div>';
+    h += '<div style="display:flex;justify-content:space-between;padding:3px 0;"><span>' + esc(typeLabel(l.type))
+      + (e.emplacement ? ' <span style="color:var(--muted);">· ' + esc(e.emplacement) + '</span>' : '')
+      + (l.coef < 1 ? ' <span style="color:var(--green);font-size:11px;">−' + Math.round((1-l.coef)*100) + '%</span>' : '') + '</span><span>' + l.prix.toFixed(2) + ' €</span></div>';
   });
   const ttc = p.totalHT * (1 + p.tva / 100);
+  const force = p.prixCibleTTC !== null;
   h += '<div style="border-top:1px solid var(--border);margin-top:6px;padding-top:6px;display:flex;justify-content:space-between;font-weight:800;">'
-    + '<span>Total HT / an' + (p.prixForce !== null ? ' <span style="color:var(--orange);font-size:11px;">(forcé, calculé ' + p.totalCalcule + ' €)</span>' : '') + '</span>'
+    + '<span>Total HT / an' + (force ? ' <span style="color:var(--orange);font-size:11px;">(cible TTC ' + p.prixCibleTTC + ' €, calculé ' + p.totalCalcule + ' €)</span>' : '') + '</span>'
     + '<span style="color:var(--accent);">' + p.totalHT.toFixed(2) + ' €</span></div>'
     + '<div style="display:flex;justify-content:space-between;color:var(--muted);font-size:12px;"><span>TVA ' + p.tva + ' % · TTC</span><span>' + ttc.toFixed(2) + ' €</span></div>';
   el.innerHTML = h;
   document.getElementById('cf-tarif').value = p.totalHT.toFixed(2);
+  // Bloc coût/marge (Mathieu only — jamais dans PDF)
+  const cm = document.getElementById('cf-cout-marge');
+  if (cm) {
+    const margePC = p.cout > 0 ? Math.round(p.marge / p.totalHT * 100) : 0;
+    const margeColor = p.marge >= 0 ? 'var(--green)' : 'var(--red)';
+    cm.style.display = 'block';
+    cm.innerHTML = '🔒 <b>Coût réel estimé</b> : ' + p.cout + ' € HT · <b>Marge</b> : <span style="color:' + margeColor + ';">' + p.marge.toFixed(0) + ' € (' + margePC + ' %)</span>';
+  }
 }
 
 function majTvaDefaut() {
@@ -957,13 +1143,70 @@ function majTvaDefaut() {
   if (t === 'pro' || t === 'public') document.getElementById('cf-tva').value = '20';
 }
 
+// ── Géocodage adresse + distance OSRM ──
+let _acTimer = null;
+function autocompleteAdresse(val) {
+  clearTimeout(_acTimer);
+  const dd = document.getElementById('cf-adresse-dd');
+  if (!val || val.length < 4) { dd.style.display = 'none'; return; }
+  _acTimer = setTimeout(async function() {
+    try {
+      const r = await fetch('https://api-adresse.data.gouv.fr/search/?q=' + encodeURIComponent(val) + '&limit=5');
+      if (!r.ok) return;
+      const data = await r.json();
+      const feats = (data.features || []).slice(0, 5);
+      if (!feats.length) { dd.style.display = 'none'; return; }
+      dd.innerHTML = feats.map(function(f, i){
+        return '<div data-ai="' + i + '" style="padding:8px 12px;cursor:pointer;border-bottom:1px solid var(--border);font-size:13px;">'
+          + esc(f.properties.label) + '</div>';
+      }).join('');
+      dd.style.display = 'block';
+      feats.forEach(function(f, i){
+        dd.querySelector('[data-ai="' + i + '"]').addEventListener('click', function(){
+          document.getElementById('cf-adresse').value = f.properties.label;
+          document.getElementById('cf-lat').value = f.geometry.coordinates[1];
+          document.getElementById('cf-lng').value = f.geometry.coordinates[0];
+          dd.style.display = 'none';
+          calcDistanceRoute(f.geometry.coordinates[1], f.geometry.coordinates[0]);
+        });
+      });
+    } catch(e) {}
+  }, 350);
+}
+async function calcDistanceRoute(lat, lng) {
+  const info = document.getElementById('cf-zone-info');
+  if (info) info.textContent = 'Calcul en cours…';
+  try {
+    const url = 'https://router.project-osrm.org/route/v1/driving/'
+      + HQ_LNG + ',' + HQ_LAT + ';' + lng + ',' + lat
+      + '?overview=false';
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('OSRM ' + r.status);
+    const data = await r.json();
+    const km = Math.round((data.routes[0].distance / 1000) * 10) / 10;
+    document.getElementById('cf-km').value = km;
+    const zone = zonePourKm(km);
+    document.getElementById('cf-zone').value = zone.id;
+    if (info) info.textContent = 'Zone ' + zone.id + ' — ' + zone.label + ' (' + km + ' km)';
+    majPrixContrat();
+  } catch(e) {
+    if (info) info.textContent = '⚠️ Distance non calculée — vérifiez la connexion';
+  }
+}
+async function recalcDistance() {
+  const lat = parseFloat(document.getElementById('cf-lat').value);
+  const lng = parseFloat(document.getElementById('cf-lng').value);
+  if (isNaN(lat) || isNaN(lng)) { toast('Géocodez d\'abord une adresse'); return; }
+  await calcDistanceRoute(lat, lng);
+}
+
 // ── Équipements ──
 function nouvelEq(type) {
-  return { id: 'EQ_' + Date.now() + '_' + Math.random().toString(36).slice(2,5), type: type || 'portail_coulissant', marque: '', modele: '', serie: '', annee: '', emplacement: '', accessoires: [], usage: '', obs: '', photos: [] };
+  return { id: 'EQ_' + Date.now() + '_' + Math.random().toString(36).slice(2,5), type: type || 'portail_motorise', marque: '', modele: '', serie: '', annee: '', emplacement: '', accessoires: [], usage: '', obs: '', photos: [] };
 }
 function ajouterEquipement() {
   lireEqsDepuisDom();
-  EQS.push(nouvelEq(EQS.length ? EQS[EQS.length-1].type : 'portail_coulissant'));
+  EQS.push(nouvelEq(EQS.length ? EQS[EQS.length-1].type : 'portail_motorise'));
   renderEquipements();
   majPrixContrat();
 }
@@ -986,7 +1229,10 @@ function renderEquipements() {
   const el = document.getElementById('cf-eq-list');
   document.getElementById('cf-eq-count').textContent = EQS.length + ' équipement(s)';
   el.innerHTML = EQS.map(function(e, i) {
-    const opts = EQ_TYPES.map(function(t){ return '<option value="' + t + '"' + (t === e.type ? ' selected' : '') + '>' + esc(typeLabel(t)) + '</option>'; }).join('');
+    // Options : actifs en premier, legacy en groupe séparé
+    const optsActifs = EQ_TYPES_ACTIFS.map(function(t){ return '<option value="' + t + '"' + (t === e.type ? ' selected' : '') + '>' + esc(typeLabel(t)) + '</option>'; }).join('');
+    const optsLeg = EQ_TYPES.filter(function(t){ return !EQ_TYPES_ACTIFS.includes(t); }).map(function(t){ return '<option value="' + t + '"' + (t === e.type ? ' selected' : '') + '>' + esc(typeLabel(t)) + '</option>'; }).join('');
+    const opts = optsActifs + (optsLeg ? '<option disabled>──────────</option>' + optsLeg : '');
     const acc = ACCESSOIRES.map(function(a){
       return '<label style="text-transform:none;font-size:12px;color:var(--text);display:flex;align-items:center;gap:6px;font-weight:500;letter-spacing:0;"><input type="checkbox" style="width:auto;" data-acc="' + esc(a) + '"' + (e.accessoires.indexOf(a) !== -1 ? ' checked' : '') + '> ' + esc(a) + '</label>';
     }).join('');
@@ -1099,9 +1345,11 @@ function ouvrirNouveauContrat() {
   currentContrat = null;
   document.getElementById('contrat-form-title').textContent = 'Nouvelle proposition';
   document.getElementById('cf-numero').value = genNumero();
-  ['cf-client','cf-tel','cf-email','cf-adresse','cf-notes','cf-site','cf-acces','cf-syndic','cf-prix-force','cf-prix-motif','cf-remise'].forEach(function(id){
-    document.getElementById(id).value = '';
+  ['cf-client','cf-tel','cf-email','cf-adresse','cf-notes','cf-site','cf-acces','cf-syndic','cf-prix-force','cf-prix-motif','cf-remise','cf-lat','cf-lng','cf-km','cf-zone'].forEach(function(id){
+    const el2 = document.getElementById(id); if (el2) el2.value = '';
   });
+  document.getElementById('cf-remise-type').value = 'aucune';
+  document.getElementById('cf-zone-info').textContent = 'Zone : — · Distance : —';
   document.getElementById('cf-type-client').value = 'copro';
   document.getElementById('cf-tva').value = '20';
   document.getElementById('cf-validite').value = '30';
@@ -1110,7 +1358,7 @@ function ouvrirNouveauContrat() {
   document.getElementById('cf-debut').value = d.toISOString().split('T')[0];
   d.setFullYear(d.getFullYear() + 1);
   document.getElementById('cf-fin').value = d.toISOString().split('T')[0];
-  EQS = [nouvelEq('portail_coulissant')];
+  EQS = [nouvelEq('portail_motorise')];
   renderEquipements();
   majPrixContrat();
   showPage('contrat');
@@ -1121,11 +1369,22 @@ function editerContrat() {
   const c = currentContrat;
   document.getElementById('contrat-form-title').textContent = c.statut === 'proposition' ? 'Modifier la proposition' : 'Modifier le contrat';
   const set = function(id, v){ document.getElementById(id).value = (v === undefined || v === null) ? '' : v; };
-  set('cf-numero', c.numero); set('cf-client', c.client); set('cf-tel', c.tel); set('cf-email', c.email); set('cf-adresse', c.adresse);
+  set('cf-numero', c.numero); set('cf-client', c.client); set('cf-tel', c.tel); set('cf-email', c.email);
   set('cf-debut', c.debut); set('cf-fin', c.fin); set('cf-visites', String(c.nb_visites || 2)); set('cf-notes', c.notes);
   set('cf-type-client', c.type_client || 'particulier'); set('cf-tva', String(c.tva || 20));
   set('cf-site', c.site); set('cf-acces', c.acces); set('cf-syndic', c.syndic);
-  set('cf-prix-force', c.prix_force); set('cf-prix-motif', c.prix_motif); set('cf-remise', c.remise_depannage);
+  set('cf-adresse', c.adresse); set('cf-lat', c.lat || ''); set('cf-lng', c.lng || ''); set('cf-km', c.km || ''); set('cf-zone', c.zone || '');
+  if (c.km) {
+    const zInfo = document.getElementById('cf-zone-info');
+    if (zInfo) { const z = zonePourKm(c.km); zInfo.textContent = 'Zone ' + z.id + ' — ' + z.label + ' (' + parseFloat(c.km).toFixed(0) + ' km)'; }
+  }
+  // prix cible TTC : si l'ancien contrat avait un prix forcé HT, on le reconvertit en TTC
+  if (c.prix_cible_ttc) set('cf-prix-force', c.prix_cible_ttc);
+  else if (c.prix_force) set('cf-prix-force', Math.round(c.prix_force * (1 + (c.tva||20)/100)));
+  else set('cf-prix-force', '');
+  set('cf-prix-motif', c.prix_motif);
+  set('cf-remise', c.remise_depannage);
+  document.getElementById('cf-remise-type').value = c.remise_type || 'aucune';
   set('cf-validite', c.validite_jours || 30);
   EQS = JSON.parse(JSON.stringify(equipementsDe(c)));
   renderEquipements();
@@ -1153,6 +1412,10 @@ async function sauvegarderContrat() {
     tel:         document.getElementById('cf-tel').value.trim(),
     email:       document.getElementById('cf-email').value.trim(),
     adresse:     document.getElementById('cf-adresse').value.trim(),
+    lat:         document.getElementById('cf-lat').value,
+    lng:         document.getElementById('cf-lng').value,
+    km:          document.getElementById('cf-km').value,
+    zone:        document.getElementById('cf-zone').value,
     type_client: document.getElementById('cf-type-client').value,
     syndic:      document.getElementById('cf-syndic').value.trim(),
     site:        document.getElementById('cf-site').value.trim(),
@@ -1164,11 +1427,12 @@ async function sauvegarderContrat() {
     debut:       document.getElementById('cf-debut').value,
     fin:         document.getElementById('cf-fin').value,
     nb_visites:  parseInt(document.getElementById('cf-visites').value),
-    detail_prix: { deplacement: p.deplacement, lignes: p.lignes, totalCalcule: p.totalCalcule, tarifs: JSON.parse(JSON.stringify(TARIFS)) },
-    prix_force:  p.prixForce,
+    detail_prix: { deplacement: p.deplacement, lignes: p.lignes, totalCalcule: p.totalCalcule, zone: p.zone, cout: p.cout, marge: p.marge, reglages: JSON.parse(JSON.stringify(REGLAGES)) },
+    prix_cible_ttc: p.prixCibleTTC,
     prix_motif:  document.getElementById('cf-prix-motif').value.trim(),
     tarif:       p.totalHT,
     remise_depannage: parseFloat(document.getElementById('cf-remise').value) || 0,
+    remise_type: document.getElementById('cf-remise-type').value,
     validite_jours: parseInt(document.getElementById('cf-validite').value) || 30,
     notes:       document.getElementById('cf-notes').value.trim(),
     statut:      currentContrat ? (currentContrat.statut || 'actif') : 'proposition',
@@ -1890,8 +2154,14 @@ function articlesContrat(c) {
   A.push(['Article 4 - Opérations réalisées', "À chaque visite : contrôles listés en annexe pour chaque type d'équipement, nettoyage, lubrification, réglages, essais des dispositifs de sécurité, puis mise à jour du livret d'entretien et remise d'un rapport de visite."]);
   A.push(['Article 5 - Prestations non comprises', "Ne sont pas compris et font l'objet d'un devis préalable : les dépannages hors visite, le déplacement correspondant, la main-d'oeuvre hors visite, les pièces détachées, les modifications, mises en conformité et les dégâts dus au vandalisme, à un choc, à une mauvaise utilisation ou aux intempéries."
     + (garageCollectif ? " Pour les portes de garage de bâtiments d'habitation, le remplacement des pièces constituant les systèmes de sécurité relève de l'entretien réglementaire (arrêté du 12 novembre 1990) : il est réalisé sur devis accepté par le CLIENT." : '')]);
-  A.push(['Article 6 - Dépannages', "Le CLIENT sous contrat bénéficie d'une priorité d'intervention en cas de panne, aux heures ouvrées." + (c.remise_depannage ? ' Une remise de ' + c.remise_depannage + " % est appliquée sur la main-d'oeuvre des dépannages." : '')]);
-  A.push(['Article 7 - Prix et révision', 'Le prix annuel est fixé à ' + Number(c.tarif || 0).toFixed(2) + ' EUR HT, soit ' + (Number(c.tarif || 0) * (1 + (c.tva || 20) / 100)).toFixed(2) + ' EUR TTC (TVA ' + (c.tva || 20) + " %). Il peut être révisé à chaque échéance selon l'évolution de l'indice BT01, le CLIENT en étant informé au moins 2 mois avant l'échéance."
+  const remiseLabel = (c.remise_depannage && c.remise_type && c.remise_type !== 'aucune')
+    ? ' Une remise de ' + c.remise_depannage + ' % est appliquée sur '
+      + (c.remise_type === 'mo' ? "la main-d'œuvre" : 'le déplacement') + ' des dépannages hors visite.'
+    : '';
+  A.push(['Article 6 - Dépannages', "Le CLIENT sous contrat bénéficie d'une priorité d'intervention en cas de panne, aux heures ouvrées." + remiseLabel]);
+  const dp = c.detail_prix || {};
+  const zoneStr = dp.zone ? ' (Zone ' + dp.zone.id + ' — ' + dp.zone.label + ')' : '';
+  A.push(['Article 7 - Prix et révision', 'Le prix annuel est fixé à ' + Number(c.tarif || 0).toFixed(2) + ' EUR HT' + zoneStr + ', soit ' + (Number(c.tarif || 0) * (1 + (c.tva || 20) / 100)).toFixed(2) + ' EUR TTC (TVA ' + (c.tva || 20) + " %). Il peut être révisé à chaque échéance selon l'évolution de l'indice BT01, le CLIENT en étant informé au moins 2 mois avant l'échéance."
     + ((c.tva || 20) == 10 ? " Le taux réduit de 10 % est appliqué sur attestation du CLIENT certifiant que les locaux sont à usage d'habitation et achevés depuis plus de 2 ans." : '')]);
   A.push(['Article 8 - Facturation et paiement', "Le prix est facturé annuellement à la date de prise d'effet, payable à 30 jours. Tout retard entraîne des pénalités au taux légal et, pour les professionnels, l'indemnité forfaitaire de 40 EUR pour frais de recouvrement."]);
   A.push(['Article 9 - Durée', "Le contrat prend effet à la date de signature pour une durée d'un an. Il est reconduit tacitement par périodes d'un an, sauf résiliation par lettre recommandée avec accusé de réception au moins 1 mois avant l'échéance."]);
@@ -1968,13 +2238,17 @@ async function construireContratPDF(c) {
     doc.setFont('helvetica','normal'); doc.setTextColor(...GREY);
     doc.text(doc.splitTextToSize(pdfTxt([e.marque, e.modele, e.serie ? 'N° ' + e.serie : ''].filter(Boolean).join(' ') || '-'), 70)[0], M+82, y);
     doc.setTextColor(...DARK);
-    if (lp && c.prix_force == null) doc.text(lp.prix.toFixed(2) + ' €', W-M-2, y, {align:'right'});
+    if (lp && c.prix_cible_ttc == null) doc.text(lp.prix.toFixed(2) + ' €', W-M-2, y, {align:'right'});
     if (e.accessoires && e.accessoires.length) { y += 4; doc.setFontSize(7); doc.setTextColor(...GREY); doc.text(doc.splitTextToSize(pdfTxt('Accessoires : ' + e.accessoires.join(', ')), W-2*M-30)[0], M+4, y); }
     y += 3; doc.setDrawColor(230,230,230); doc.line(M, y, W-M, y); y += 5;
   });
   doc.setFontSize(8.5);
-  if (c.prix_force == null && c.detail_prix) {
-    doc.setTextColor(...GREY); doc.text('Forfait déplacement (visites groupées)', M+2, y); doc.text(Number(c.detail_prix.deplacement || 0).toFixed(2) + ' €', W-M-2, y, {align:'right'}); y += 6;
+  if (c.prix_cible_ttc == null && c.detail_prix) {
+    const dp = c.detail_prix;
+    const zStr = dp.zone ? ' (Zone ' + dp.zone.id + ' — ' + dp.zone.label + ')' : '';
+    doc.setTextColor(...GREY);
+    doc.text('Déplacement × 2 visites' + zStr, M+2, y);
+    doc.text((2 * Number(dp.deplacement || 0)).toFixed(2) + ' €', W-M-2, y, {align:'right'}); y += 6;
   }
   const ht = Number(c.tarif || 0);
   [['Total HT / an', ht], ['TVA ' + tva + ' %', ht * tva / 100], ['Total TTC / an', ht * (1 + tva / 100)]].forEach(function(r, i) {
@@ -2490,15 +2764,21 @@ function genNumero() {
 
 function typeLabel(t) {
   const labels = {
-    portail_coulissant: 'Portail motorisé coulissant',
-    portail_battant: 'Portail motorisé battant',
-    porte_garage: 'Porte de garage motorisée',
-    porte_pietonne: 'Porte automatique piétonne',
-    barriere: 'Barrière levante',
-    interphone: 'Interphone / Visiophone',
-    alarme: 'Alarme intrusion',
-    videosurveillance: 'Vidéosurveillance',
-    autre: 'Équipement autre',
+    // types CDC actifs
+    barriere:              'Barrière levante motorisée',
+    portail_motorise:      'Portail motorisé',
+    porte_garage_indiv:    'Porte de garage individuelle',
+    porte_garage_coll:     'Porte de garage collective',
+    porte_garage_coll_gt:  'Porte de garage collective grand trafic',
+    // legacy
+    portail_coulissant:    'Portail motorisé coulissant',
+    portail_battant:       'Portail motorisé battant',
+    porte_garage:          'Porte de garage motorisée',
+    porte_pietonne:        'Porte automatique piétonne',
+    interphone:            'Interphone / Visiophone',
+    alarme:                'Alarme intrusion',
+    videosurveillance:     'Vidéosurveillance',
+    autre:                 'Équipement autre',
   };
   return labels[t] || (t||'');
 }
@@ -2519,8 +2799,50 @@ function toast(msg) {
 }
 
 // ═══════════════════════════════════════════════════════════
+//  TESTS INLINE CDC (exécutés au démarrage, sortie console)
+// ═══════════════════════════════════════════════════════════
+function _runTestsPrix() {
+  let ok = 0, fail = 0;
+  function assert(label, got, expected, tol) {
+    tol = tol || 0;
+    const pass = Math.abs(got - expected) <= tol;
+    if (pass) { ok++; }
+    else { fail++; console.error('[CDC TEST FAIL] ' + label + ' : attendu ' + expected + ', obtenu ' + got); }
+  }
+
+  // Cas 1 : Aix-les-Bains ~40 km → Z3 (35-60 km), déplacement 100 €
+  // 1 portail_motorise → 170 €/an. Total = max(250, 170 + 2×100) = max(250, 370) = 370 €
+  const c1 = calcPrixCDC([{ type: 'portail_motorise' }], 40);
+  assert('Z3 depla', c1.zone.id, 'Z3');
+  assert('1 portail 40km HT', c1.totalCalcule, 370);
+  assert('1 portail 40km TTC 20%', Math.round(c1.totalCalcule * 1.20), 444);
+
+  // Cas 2 : CDC cible Aix-les-Bains 500 € HT / 550 € TTC (TVA 10 %)
+  // prix cible TTC 550 → HT = 550/1.10 = 500. totalCalcule = 370 → cible acceptée.
+  const ht2 = Math.round(550 / 1.10 * 100) / 100;
+  assert('Cible TTC 550 → HT 500', ht2, 500);
+
+  // Cas 3 : 3 équipements → le 3ème avec −10 %
+  // portail_motorise 170, portail_motorise 170, barriere 150
+  // tri desc : 170, 170, 150 → ×1, ×1, ×0.90 → 170 + 170 + 135 = 475
+  // Z1 (5km) depla 35. Total = max(250, 475 + 70) = 545
+  const eqs3 = [{ type: 'portail_motorise' }, { type: 'portail_motorise' }, { type: 'barriere' }];
+  const c3 = calcPrixCDC(eqs3, 5);
+  assert('3 eqs Z1 total', c3.totalCalcule, 545);
+  assert('3ème eq coef', c3.lignes.find(function(l){ return l.type === 'barriere'; }).coef, 0.90);
+
+  // Cas 4 : Minimum 250 — 1 équipement très proche (1 km, barriere 150)
+  // Total brut = 150 + 2×35 = 220 < 250 → retourne 250
+  const c4 = calcPrixCDC([{ type: 'barriere' }], 1);
+  assert('Minimum 250', c4.totalCalcule, 250);
+
+  console.log('[CDC TESTS] ' + ok + ' OK, ' + fail + ' FAIL');
+}
+
+// ═══════════════════════════════════════════════════════════
 //  DÉMARRAGE
 // ═══════════════════════════════════════════════════════════
+_runTestsPrix();
 init();
 </script>
 </body>
