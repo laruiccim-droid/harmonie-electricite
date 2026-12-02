@@ -94,6 +94,7 @@ textarea{resize:vertical;min-height:70px;}
   <div style="padding:0 16px;">
     <div class="mtab-bar">
       <button class="mtab active" onclick="setListFilter('tous',this)">Tous</button>
+      <button class="mtab" onclick="setListFilter('proposition',this)">Propositions</button>
       <button class="mtab" onclick="setListFilter('actif',this)">Actifs</button>
       <button class="mtab" onclick="setListFilter('visite',this)">À visiter</button>
       <button class="mtab" onclick="setListFilter('expire',this)">Expirés</button>
@@ -101,6 +102,31 @@ textarea{resize:vertical;min-height:70px;}
     <div id="contrats-list"></div>
   </div>
   <button class="fab" onclick="ouvrirNouveauContrat()" title="Nouveau contrat">+</button>
+</div>
+
+<!-- ═══════════════════════════════════════ RÉGLAGES TARIFS ══════ -->
+<div id="page-tarifs" class="page">
+  <div class="topbar">
+    <button class="back-btn" onclick="fermerTarifs()">← Retour</button>
+    <h1 style="flex:1;">⚙️ Tarifs contrats</h1>
+  </div>
+  <div style="padding:0 16px;">
+    <div class="card">
+      <label>Forfait déplacement annuel HT (€)</label>
+      <input id="tf-depla" type="number" step="1" style="margin-bottom:10px;">
+      <div class="grid2" style="gap:8px;margin-bottom:6px;">
+        <div><label>Coef. 2ᵉ équipement</label><input id="tf-coef2" type="number" step="0.05"></div>
+        <div><label>Coef. 3ᵉ et suivants</label><input id="tf-coef3" type="number" step="0.05"></div>
+      </div>
+      <div style="font-size:11px;color:var(--muted);">Prix = déplacement + Σ prix de base × coefficient. Les équipements sont triés du plus cher au moins cher.</div>
+    </div>
+    <div class="card">
+      <div style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;margin-bottom:10px;">Prix de base par équipement (HT/an)</div>
+      <div id="tf-types"></div>
+    </div>
+    <button class="btn btn-primary" onclick="sauverTarifs()">💾 Enregistrer les tarifs</button>
+    <div style="font-size:11px;color:var(--muted);text-align:center;">Les propositions déjà enregistrées gardent leur prix.</div>
+  </div>
 </div>
 
 <!-- ═══════════════════════════════════════ FORMULAIRE CONTRAT ═══ -->
@@ -134,30 +160,65 @@ textarea{resize:vertical;min-height:70px;}
       <input id="cf-adresse" type="text" placeholder="Adresse complète" style="margin-bottom:8px;">
     </div>
 
-    <!-- Équipement -->
+    <!-- Type de client / site -->
     <div class="card">
-      <div style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;margin-bottom:10px;">🔩 Équipement</div>
-      <label>Type d'équipement</label>
-      <select id="cf-type-eq" style="margin-bottom:8px;" onchange="majChecklistTemplate()">
-        <option value="portail_coulissant">Portail motorisé coulissant</option>
-        <option value="portail_battant">Portail motorisé battant</option>
-        <option value="porte_garage">Porte de garage motorisée</option>
-        <option value="barriere">Barrière levante</option>
-        <option value="interphone">Interphone / Visiophone</option>
-        <option value="alarme">Alarme intrusion</option>
-        <option value="videosurveillance">Vidéosurveillance</option>
-        <option value="autre">Autre</option>
-      </select>
+      <div style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;margin-bottom:10px;">🏢 Type de client & site</div>
       <div class="grid2" style="gap:8px;margin-bottom:8px;">
-        <div><label>Marque</label><input id="cf-marque" placeholder="ex: NICE, CAME, FAAC…"></div>
-        <div><label>Modèle</label><input id="cf-modele" placeholder="ex: RD400"></div>
+        <div>
+          <label>Type de client</label>
+          <select id="cf-type-client" onchange="majTvaDefaut();majPrixContrat();">
+            <option value="particulier">Particulier</option>
+            <option value="copro">Copropriété / syndic</option>
+            <option value="pro">Professionnel</option>
+            <option value="public">Établissement public</option>
+          </select>
+        </div>
+        <div>
+          <label>TVA</label>
+          <select id="cf-tva" onchange="majPrixContrat()">
+            <option value="20">20 %</option>
+            <option value="10">10 % (habitation &gt; 2 ans)</option>
+          </select>
+        </div>
       </div>
-      <div class="grid2" style="gap:8px;margin-bottom:8px;">
-        <div><label>N° de série</label><input id="cf-serie" placeholder="XXXX-XXXX"></div>
-        <div><label>Année de pose</label><input id="cf-annee" type="number" placeholder="2022"></div>
+      <div id="cf-syndic-bloc" style="display:none;margin-bottom:8px;">
+        <label>Syndic représentant</label>
+        <input id="cf-syndic" type="text" placeholder="Nom du syndic, adresse, e-mail">
       </div>
-      <label>Observations équipement</label>
-      <textarea id="cf-obs-eq" placeholder="État général, particularités…" rows="2"></textarea>
+      <label>Nom du site / bâtiment</label>
+      <input id="cf-site" type="text" placeholder="ex : Résidence Les Tilleuls — Bât. B" style="margin-bottom:8px;">
+      <label>Accès / contact sur place</label>
+      <input id="cf-acces" type="text" placeholder="Code portail, gardien, téléphone…">
+    </div>
+
+    <!-- Équipements (multi) -->
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;">🔩 Équipements du site</div>
+        <div id="cf-eq-count" style="font-size:11px;color:var(--muted);"></div>
+      </div>
+      <div id="cf-eq-list"></div>
+      <button class="btn btn-outline" type="button" onclick="ajouterEquipement()" style="margin-top:6px;">＋ Ajouter un équipement</button>
+      <input type="file" id="eq-photo-input" accept="image/*" capture="environment" multiple style="display:none" onchange="handleEqPhoto(event)">
+    </div>
+
+    <!-- Prix -->
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;">💶 Prix annuel</div>
+        <button type="button" onclick="ouvrirTarifs()" style="background:none;border:none;color:var(--accent);font-size:12px;cursor:pointer;">⚙️ Tarifs</button>
+      </div>
+      <div id="cf-prix-detail" style="font-size:13px;"></div>
+      <div class="grid2" style="gap:8px;margin-top:10px;">
+        <div>
+          <label>Prix forcé HT (optionnel)</label>
+          <input id="cf-prix-force" type="number" step="1" placeholder="auto" oninput="majPrixContrat()">
+        </div>
+        <div>
+          <label>Motif de l'ajustement</label>
+          <input id="cf-prix-motif" type="text" placeholder="ex : geste commercial">
+        </div>
+      </div>
     </div>
 
     <!-- Contrat -->
@@ -183,20 +244,21 @@ textarea{resize:vertical;min-height:70px;}
           </select>
         </div>
         <div>
-          <label>Tarif annuel HT</label>
-          <input id="cf-tarif" type="number" placeholder="0.00" step="0.01">
+          <label>Tarif annuel HT (calculé)</label>
+          <input id="cf-tarif" type="number" placeholder="0.00" step="0.01" readonly>
         </div>
       </div>
-      <div style="margin-bottom:8px;">
-        <label>Prestations incluses</label>
-        <div style="display:flex;flex-direction:column;gap:6px;margin-top:4px;">
-          <label style="text-transform:none;font-size:13px;color:var(--text);display:flex;align-items:center;gap:8px;"><input type="checkbox" id="cf-inc-visite" checked> Visite préventive annuelle</label>
-          <label style="text-transform:none;font-size:13px;color:var(--text);display:flex;align-items:center;gap:8px;"><input type="checkbox" id="cf-inc-lubrif" checked> Lubrification et réglages</label>
-          <label style="text-transform:none;font-size:13px;color:var(--text);display:flex;align-items:center;gap:8px;"><input type="checkbox" id="cf-inc-depla"> Déplacement inclus</label>
-          <label style="text-transform:none;font-size:13px;color:var(--text);display:flex;align-items:center;gap:8px;"><input type="checkbox" id="cf-inc-pieces"> Pièces de rechange incluses</label>
-          <label style="text-transform:none;font-size:13px;color:var(--text);display:flex;align-items:center;gap:8px;"><input type="checkbox" id="cf-inc-tel"> Assistance téléphonique</label>
+      <div class="grid2" style="gap:8px;margin-bottom:8px;">
+        <div>
+          <label>Remise dépannages (%)</label>
+          <input id="cf-remise" type="number" min="0" max="50" step="1" placeholder="0">
+        </div>
+        <div>
+          <label>Validité proposition (jours)</label>
+          <input id="cf-validite" type="number" min="1" step="1" value="30">
         </div>
       </div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Formule unique : visites préventives incluses. Dépannages, pièces et main-d'œuvre hors visite facturés sur devis.</div>
       <label>Notes contrat</label>
       <textarea id="cf-notes" placeholder="Conditions particulières, exclusions…" rows="2"></textarea>
     </div>
@@ -213,6 +275,10 @@ textarea{resize:vertical;min-height:70px;}
   </div>
   <div style="padding:0 16px;">
     <div id="detail-content"></div>
+    <div id="detail-prop-actions" style="display:none;">
+      <button class="btn btn-green" onclick="changerStatutContrat('actif')">✅ Proposition acceptée → activer le contrat</button>
+      <button class="btn btn-secondary" onclick="changerStatutContrat('refuse')">✖ Marquer refusée</button>
+    </div>
     <button class="btn btn-primary" onclick="nouvelleVisite()" style="margin-top:8px;">
       🔧 Lancer une visite de maintenance
     </button>
@@ -568,6 +634,8 @@ let currentPhotoType = '';
 //  INIT
 // ═══════════════════════════════════════════════════════════
 async function init() {
+  chargerTarifsLocal();
+  chargerTarifs();
   await chargerContrats();
   await chargerClients();
 
@@ -721,10 +789,11 @@ function renderContratsList() {
   const today = new Date();
 
   let list = CONTRATS.filter(function(c) {
+    if (listFilter === 'proposition') return c.statut === 'proposition';
     if (listFilter === 'actif')  return c.statut === 'actif';
     if (listFilter === 'expire') return c.statut === 'expire' || (c.fin && new Date(c.fin) < today);
     if (listFilter === 'visite') {
-      if (!c.prochaine_visite) return false;
+      if (!c.prochaine_visite || c.statut === 'proposition' || c.statut === 'refuse') return false;
       const pv = new Date(c.prochaine_visite);
       const diff = (pv - today) / (1000 * 86400);
       return diff <= 30;
@@ -746,7 +815,9 @@ function renderContratsList() {
     const expire = fin && fin < today;
 
     let badge = '';
-    if (expire) badge = '<span class="badge badge-red">Expiré</span>';
+    if (c.statut === 'proposition') badge = '<span class="badge badge-blue">Proposition</span>';
+    else if (c.statut === 'refuse') badge = '<span class="badge badge-red">Refusée</span>';
+    else if (expire) badge = '<span class="badge badge-red">Expiré</span>';
     else if (diff !== null && diff <= 0)  badge = '<span class="badge badge-red">Visite en retard</span>';
     else if (diff !== null && diff <= 14) badge = '<span class="badge badge-orange">Visite dans ' + diff + ' j</span>';
     else if (diff !== null && diff <= 30) badge = '<span class="badge badge-blue">Visite dans ' + diff + ' j</span>';
@@ -758,7 +829,7 @@ function renderContratsList() {
       + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">'
       + '<div class="ci-num">' + esc(c.numero||'') + '</div>' + badge + '</div>'
       + '<div class="ci-client">' + esc(c.client||'') + '</div>'
-      + '<div class="ci-info">' + esc(typeLabel(c.type_eq)) + ' · ' + esc(c.marque||'') + ' ' + esc(c.modele||'')
+      + '<div class="ci-info">' + (equipementsDe(c).length > 1 ? equipementsDe(c).length + ' équipements' : esc(typeLabel(c.type_eq)) + ' · ' + esc(c.marque||'') + ' ' + esc(c.modele||'')) + (c.tarif ? ' · ' + Number(c.tarif).toFixed(0) + ' € HT/an' : '')
       + (lastVisite ? ' · Dernière visite : ' + esc(lastVisite.date||'') : '')
       + (pv && !expire ? ' · Prochaine : ' + pv.toLocaleDateString('fr-FR') : '')
       + '</div></div>';
@@ -776,96 +847,337 @@ function renderContratsList() {
 // ═══════════════════════════════════════════════════════════
 //  CRÉER / ÉDITER CONTRAT
 // ═══════════════════════════════════════════════════════════
+// ── Tarifs (paramétrables, stockés localStorage + Supabase notes) ──
+const TARIFS_KEY = 'he_maint_tarifs';
+const EQ_TYPES = ['portail_coulissant','portail_battant','porte_garage','barriere','porte_pietonne','interphone','alarme','videosurveillance','autre'];
+const TARIFS_DEFAUT = {
+  deplacement: 90, coef2: 0.85, coef3: 0.75,
+  prix: { portail_coulissant: 240, portail_battant: 240, porte_garage: 240, barriere: 160, porte_pietonne: 220, interphone: 120, alarme: 150, videosurveillance: 150, autre: 150 }
+};
+const ACCESSOIRES = ['Photocellules','Feu clignotant','Barre palpeuse','Boucle de détection','Récepteur radio','Contacteur à clé','Digicode / lecteur badge','Batterie de secours','Éclairage de zone','Radar / détecteur'];
+let TARIFS = JSON.parse(JSON.stringify(TARIFS_DEFAUT));
+let EQS = [];            // équipements en cours d'édition
+let eqPhotoTarget = null;
+
+function chargerTarifsLocal() {
+  try {
+    const t = JSON.parse(localStorage.getItem(TARIFS_KEY) || 'null');
+    if (t) TARIFS = Object.assign({}, TARIFS_DEFAUT, t, { prix: Object.assign({}, TARIFS_DEFAUT.prix, t.prix || {}) });
+  } catch(e) {}
+}
+async function chargerTarifs() {
+  chargerTarifsLocal();
+  if (!navigator.onLine) return;
+  try {
+    const r = await fetch(SUPA_URL + '/rest/v1/notes?id=eq.' + TARIFS_KEY + '&select=payload', { headers: { 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + SUPA_KEY } });
+    if (r.ok) {
+      const rows = await r.json();
+      if (rows && rows[0] && rows[0].payload && rows[0].payload.prix) {
+        localStorage.setItem(TARIFS_KEY, JSON.stringify(rows[0].payload));
+        chargerTarifsLocal();
+      }
+    }
+  } catch(e) {}
+}
+let _tarifsRetour = 'list';
+function ouvrirTarifs() {
+  _tarifsRetour = document.getElementById('page-contrat').classList.contains('active') ? 'contrat' : 'list';
+  document.getElementById('tf-depla').value = TARIFS.deplacement;
+  document.getElementById('tf-coef2').value = TARIFS.coef2;
+  document.getElementById('tf-coef3').value = TARIFS.coef3;
+  document.getElementById('tf-types').innerHTML = EQ_TYPES.map(function(t){
+    return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;"><div style="flex:1;font-size:13px;">' + esc(typeLabel(t)) + '</div>'
+      + '<input data-tf="' + t + '" type="number" step="1" value="' + (TARIFS.prix[t] || 0) + '" style="width:90px;"></div>';
+  }).join('');
+  showPage('tarifs');
+}
+function fermerTarifs() { showPage(_tarifsRetour); }
+async function sauverTarifs() {
+  TARIFS.deplacement = parseFloat(document.getElementById('tf-depla').value) || 0;
+  TARIFS.coef2 = parseFloat(document.getElementById('tf-coef2').value) || 1;
+  TARIFS.coef3 = parseFloat(document.getElementById('tf-coef3').value) || 1;
+  document.querySelectorAll('[data-tf]').forEach(function(i){ TARIFS.prix[i.dataset.tf] = parseFloat(i.value) || 0; });
+  localStorage.setItem(TARIFS_KEY, JSON.stringify(TARIFS));
+  if (navigator.onLine) {
+    try { await fetch(SUPA_URL + '/rest/v1/notes', { method: 'POST', headers: SB_H, body: JSON.stringify({ id: TARIFS_KEY, payload: Object.assign({ updatedAt: Date.now() }, TARIFS) }) }); } catch(e) {}
+  }
+  toast('✅ Tarifs enregistrés');
+  fermerTarifs();
+  majPrixContrat();
+}
+
+// ── Calcul du prix ──
+function calculerPrix(eqs, tvaRate) {
+  const tri = eqs.map(function(e, i){ return { i: i, type: e.type, base: TARIFS.prix[e.type] || 0 }; })
+    .sort(function(a, b){ return b.base - a.base; });
+  const lignes = [];
+  tri.forEach(function(l, rang) {
+    const coef = rang === 0 ? 1 : rang === 1 ? TARIFS.coef2 : TARIFS.coef3;
+    lignes.push({ idx: l.i, type: l.type, base: l.base, coef: coef, prix: Math.round(l.base * coef * 100) / 100 });
+  });
+  lignes.sort(function(a, b){ return a.idx - b.idx; });
+  const depla = eqs.length ? TARIFS.deplacement : 0;
+  const total = Math.ceil(depla + lignes.reduce(function(s, l){ return s + l.prix; }, 0));
+  return { deplacement: depla, lignes: lignes, totalCalcule: total, tva: tvaRate };
+}
+
+function prixFinal() {
+  const tva = parseFloat(document.getElementById('cf-tva').value) || 20;
+  const calc = calculerPrix(EQS, tva);
+  const force = parseFloat(document.getElementById('cf-prix-force').value);
+  calc.prixForce = isNaN(force) ? null : force;
+  calc.totalHT = calc.prixForce !== null ? calc.prixForce : calc.totalCalcule;
+  return calc;
+}
+
+function majPrixContrat() {
+  const el = document.getElementById('cf-prix-detail');
+  if (!el) return;
+  const p = prixFinal();
+  const typeClient = document.getElementById('cf-type-client').value;
+  document.getElementById('cf-syndic-bloc').style.display = typeClient === 'copro' ? 'block' : 'none';
+  if (!EQS.length) { el.innerHTML = '<div style="color:var(--muted);">Ajoute au moins un équipement.</div>'; document.getElementById('cf-tarif').value = ''; return; }
+  let h = '<div style="display:flex;justify-content:space-between;padding:3px 0;"><span>Forfait déplacement (visites)</span><span>' + p.deplacement.toFixed(2) + ' €</span></div>';
+  p.lignes.forEach(function(l) {
+    const e = EQS[l.idx];
+    h += '<div style="display:flex;justify-content:space-between;padding:3px 0;"><span>' + esc(typeLabel(l.type)) + (e.emplacement ? ' <span style="color:var(--muted);">· ' + esc(e.emplacement) + '</span>' : '')
+      + (l.coef !== 1 ? ' <span style="color:var(--green);font-size:11px;">×' + l.coef + '</span>' : '') + '</span><span>' + l.prix.toFixed(2) + ' €</span></div>';
+  });
+  const ttc = p.totalHT * (1 + p.tva / 100);
+  h += '<div style="border-top:1px solid var(--border);margin-top:6px;padding-top:6px;display:flex;justify-content:space-between;font-weight:800;">'
+    + '<span>Total HT / an' + (p.prixForce !== null ? ' <span style="color:var(--orange);font-size:11px;">(forcé, calculé ' + p.totalCalcule + ' €)</span>' : '') + '</span>'
+    + '<span style="color:var(--accent);">' + p.totalHT.toFixed(2) + ' €</span></div>'
+    + '<div style="display:flex;justify-content:space-between;color:var(--muted);font-size:12px;"><span>TVA ' + p.tva + ' % · TTC</span><span>' + ttc.toFixed(2) + ' €</span></div>';
+  el.innerHTML = h;
+  document.getElementById('cf-tarif').value = p.totalHT.toFixed(2);
+}
+
+function majTvaDefaut() {
+  const t = document.getElementById('cf-type-client').value;
+  if (t === 'pro' || t === 'public') document.getElementById('cf-tva').value = '20';
+}
+
+// ── Équipements ──
+function nouvelEq(type) {
+  return { id: 'EQ_' + Date.now() + '_' + Math.random().toString(36).slice(2,5), type: type || 'portail_coulissant', marque: '', modele: '', serie: '', annee: '', emplacement: '', accessoires: [], usage: '', obs: '', photos: [] };
+}
+function ajouterEquipement() {
+  lireEqsDepuisDom();
+  EQS.push(nouvelEq(EQS.length ? EQS[EQS.length-1].type : 'portail_coulissant'));
+  renderEquipements();
+  majPrixContrat();
+}
+function supprimerEquipement(i) {
+  lireEqsDepuisDom();
+  if (!confirm('Supprimer cet équipement ?')) return;
+  EQS.splice(i, 1);
+  renderEquipements();
+  majPrixContrat();
+}
+function lireEqsDepuisDom() {
+  document.querySelectorAll('[data-eq-idx]').forEach(function(card) {
+    const e = EQS[parseInt(card.dataset.eqIdx)];
+    if (!e) return;
+    card.querySelectorAll('[data-f]').forEach(function(inp){ e[inp.dataset.f] = inp.value.trim ? inp.value.trim() : inp.value; });
+    e.accessoires = Array.from(card.querySelectorAll('[data-acc]:checked')).map(function(c){ return c.dataset.acc; });
+  });
+}
+function renderEquipements() {
+  const el = document.getElementById('cf-eq-list');
+  document.getElementById('cf-eq-count').textContent = EQS.length + ' équipement(s)';
+  el.innerHTML = EQS.map(function(e, i) {
+    const opts = EQ_TYPES.map(function(t){ return '<option value="' + t + '"' + (t === e.type ? ' selected' : '') + '>' + esc(typeLabel(t)) + '</option>'; }).join('');
+    const acc = ACCESSOIRES.map(function(a){
+      return '<label style="text-transform:none;font-size:12px;color:var(--text);display:flex;align-items:center;gap:6px;font-weight:500;letter-spacing:0;"><input type="checkbox" style="width:auto;" data-acc="' + esc(a) + '"' + (e.accessoires.indexOf(a) !== -1 ? ' checked' : '') + '> ' + esc(a) + '</label>';
+    }).join('');
+    const photos = (e.photos || []).map(function(p, j){
+      return '<div style="position:relative;"><img src="' + esc(p.url || p.data) + '" style="width:70px;height:70px;object-fit:cover;border-radius:8px;border:1px solid var(--border);">'
+        + '<button type="button" onclick="supprimerEqPhoto(' + i + ',' + j + ')" style="position:absolute;top:-6px;right:-6px;background:var(--red);color:#fff;border:none;border-radius:50%;width:20px;height:20px;font-size:11px;cursor:pointer;">✕</button></div>';
+    }).join('');
+    return '<div data-eq-idx="' + i + '" style="border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:10px;background:var(--surface2);">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><div style="font-weight:800;color:var(--accent);">Équipement ' + (i+1) + '</div>'
+      + '<button type="button" onclick="supprimerEquipement(' + i + ')" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:13px;">🗑 Supprimer</button></div>'
+      + '<label>Type</label><select data-f="type" onchange="lireEqsDepuisDom();renderEquipements();majPrixContrat();" style="margin-bottom:8px;">' + opts + '</select>'
+      + (e.type === 'porte_garage' ? '<label>Usage</label><select data-f="usage" style="margin-bottom:8px;">'
+          + ['', 'habitation_collective', 'lieu_travail', 'maison_individuelle'].map(function(u){ return '<option value="' + u + '"' + (e.usage === u ? ' selected' : '') + '>' + ({'':'— choisir —',habitation_collective:'Habitation collective',lieu_travail:'Lieu de travail',maison_individuelle:'Maison individuelle'})[u] + '</option>'; }).join('')
+          + '</select>' : '')
+      + '<label>Emplacement</label><input data-f="emplacement" value="' + esc(e.emplacement) + '" placeholder="ex : entrée parking sous-sol" style="margin-bottom:8px;">'
+      + '<div class="grid2" style="gap:8px;margin-bottom:8px;"><div><label>Marque</label><input data-f="marque" value="' + esc(e.marque) + '" placeholder="NICE, CAME…"></div>'
+      + '<div><label>Modèle</label><input data-f="modele" value="' + esc(e.modele) + '"></div></div>'
+      + '<div class="grid2" style="gap:8px;margin-bottom:8px;"><div><label>N° de série</label><input data-f="serie" value="' + esc(e.serie) + '"></div>'
+      + '<div><label>Année de pose</label><input data-f="annee" type="number" value="' + esc(e.annee) + '"></div></div>'
+      + '<label>Accessoires présents</label><div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:8px;">' + acc + '</div>'
+      + '<label>État constaté / remarques</label><textarea data-f="obs" rows="2" style="margin-bottom:8px;">' + esc(e.obs) + '</textarea>'
+      + '<label>Photos</label><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' + photos
+      + '<button type="button" onclick="ajouterEqPhoto(' + i + ')" style="width:70px;height:70px;border-radius:8px;border:1px dashed var(--accent);background:transparent;color:var(--accent);font-size:22px;cursor:pointer;">📷</button></div>'
+      + '</div>';
+  }).join('');
+  el.querySelectorAll('input[data-f],textarea[data-f],select[data-f="usage"]').forEach(function(inp){ inp.addEventListener('change', lireEqsDepuisDom); });
+}
+function ajouterEqPhoto(i) {
+  lireEqsDepuisDom();
+  eqPhotoTarget = i;
+  document.getElementById('eq-photo-input').click();
+}
+function supprimerEqPhoto(i, j) {
+  lireEqsDepuisDom();
+  EQS[i].photos.splice(j, 1);
+  renderEquipements();
+}
+function handleEqPhoto(ev) {
+  const files = Array.from(ev.target.files || []);
+  const eq = EQS[eqPhotoTarget];
+  ev.target.value = '';
+  if (!eq) return;
+  files.forEach(function(file) {
+    const reader = new FileReader();
+    reader.onload = function(r) {
+      const img = new Image();
+      img.onload = function() {
+        const MAX = 1600;
+        let w = img.width, h = img.height;
+        if (w > MAX || h > MAX) { const k = Math.min(MAX / w, MAX / h); w = Math.round(w * k); h = Math.round(h * k); }
+        const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+        cv.getContext('2d').drawImage(img, 0, 0, w, h);
+        const photo = { id: 'eqp_' + Date.now() + '_' + Math.random().toString(36).slice(2,6), data: cv.toDataURL('image/jpeg', 0.75) };
+        eq.photos.push(photo);
+        renderEquipements();
+        uploaderEqPhoto(photo);
+      };
+      img.src = r.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+// Upload vers Supabase Storage (bucket public bon-photos) — sinon la photo reste en base64 locale
+async function uploaderEqPhoto(photo) {
+  if (!navigator.onLine || !photo.data) return;
+  try {
+    const blob = await fetch(photo.data).then(function(r){ return r.blob(); });
+    const fname = 'equipements/' + photo.id + '.jpg';
+    const r = await fetch(SUPA_URL + '/storage/v1/object/bon-photos/' + fname, {
+      method: 'POST',
+      headers: { 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + SUPA_KEY, 'Content-Type': 'image/jpeg', 'x-upsert': 'true' },
+      body: blob
+    });
+    if (r.ok) { photo.url = SUPA_URL + '/storage/v1/object/public/bon-photos/' + fname; delete photo.data; }
+  } catch(e) {}
+}
+async function uploaderPhotosEnAttente(c) {
+  for (const e of (c.equipements || [])) for (const p of (e.photos || [])) if (!p.url && p.data) await uploaderEqPhoto(p);
+}
+
+// Compatibilité : anciens contrats mono-équipement
+function equipementsDe(c) {
+  if (c.equipements && c.equipements.length) return c.equipements;
+  return [{ id: 'EQ_legacy', type: c.type_eq || 'autre', marque: c.marque || '', modele: c.modele || '', serie: c.serie || '', annee: c.annee || '', emplacement: '', accessoires: [], usage: '', obs: c.obs_eq || '', photos: [] }];
+}
+
+// ── Création client rapide ──
+async function creerClientRapide(nom) {
+  const client = {
+    name: nom,
+    phone: document.getElementById('cf-tel').value.trim(),
+    email: document.getElementById('cf-email').value.trim(),
+    address: document.getElementById('cf-adresse').value.trim(),
+    addressIntervention: document.getElementById('cf-adresse').value.trim(),
+    notes: 'Créé depuis une proposition de contrat de maintenance',
+    manuel: true, createdAt: Date.now(), updatedAt: Date.now()
+  };
+  const id = 'C_' + Date.now();
+  CLIENTS_M.push(Object.assign({ id: id }, client));
+  try { localStorage.setItem('he_clients_cache', JSON.stringify(CLIENTS_M)); } catch(e) {}
+  if (!navigator.onLine) { toast('📵 Client gardé en local — à créer dans la liste clients'); return; }
+  try {
+    const r = await fetch(SUPA_URL + '/rest/v1/clients', { method: 'POST', headers: SB_H, body: JSON.stringify({ id: id, payload: client }) });
+    toast(r.ok ? '✅ Client « ' + nom + ' » créé' : '⚠️ Création client échouée');
+  } catch(e) { toast('⚠️ Création client échouée'); }
+}
+
+// ── Formulaire contrat ──
 function ouvrirNouveauContrat() {
   currentContrat = null;
-  document.getElementById('contrat-form-title').textContent = 'Nouveau contrat';
-
-  // Reset champs
-  const num = genNumero();
-  document.getElementById('cf-numero').value = num;
-  ['cf-client','cf-tel','cf-email','cf-adresse','cf-marque','cf-modele','cf-serie','cf-obs-eq','cf-notes'].forEach(function(id){
+  document.getElementById('contrat-form-title').textContent = 'Nouvelle proposition';
+  document.getElementById('cf-numero').value = genNumero();
+  ['cf-client','cf-tel','cf-email','cf-adresse','cf-notes','cf-site','cf-acces','cf-syndic','cf-prix-force','cf-prix-motif','cf-remise'].forEach(function(id){
     document.getElementById(id).value = '';
   });
-  document.getElementById('cf-annee').value = new Date().getFullYear();
-  document.getElementById('cf-tarif').value = '';
+  document.getElementById('cf-type-client').value = 'copro';
+  document.getElementById('cf-tva').value = '20';
+  document.getElementById('cf-validite').value = '30';
   document.getElementById('cf-visites').value = '2';
-  document.getElementById('cf-type-eq').value = 'portail_coulissant';
-
-  // Dates : début = aujourd'hui, fin = +1 an
   const d = new Date();
   document.getElementById('cf-debut').value = d.toISOString().split('T')[0];
   d.setFullYear(d.getFullYear() + 1);
   document.getElementById('cf-fin').value = d.toISOString().split('T')[0];
-
+  EQS = [nouvelEq('portail_coulissant')];
+  renderEquipements();
+  majPrixContrat();
   showPage('contrat');
 }
 
 function editerContrat() {
   if (!currentContrat) return;
   const c = currentContrat;
-  document.getElementById('contrat-form-title').textContent = 'Modifier le contrat';
-  document.getElementById('cf-numero').value   = c.numero||'';
-  document.getElementById('cf-client').value   = c.client||'';
-  document.getElementById('cf-tel').value      = c.tel||'';
-  document.getElementById('cf-email').value    = c.email||'';
-  document.getElementById('cf-adresse').value  = c.adresse||'';
-  document.getElementById('cf-type-eq').value  = c.type_eq||'portail_coulissant';
-  document.getElementById('cf-marque').value   = c.marque||'';
-  document.getElementById('cf-modele').value   = c.modele||'';
-  document.getElementById('cf-serie').value    = c.serie||'';
-  document.getElementById('cf-annee').value    = c.annee||'';
-  document.getElementById('cf-obs-eq').value   = c.obs_eq||'';
-  document.getElementById('cf-debut').value    = c.debut||'';
-  document.getElementById('cf-fin').value      = c.fin||'';
-  document.getElementById('cf-visites').value  = String(c.nb_visites||2);
-  document.getElementById('cf-tarif').value    = c.tarif||'';
-  document.getElementById('cf-notes').value    = c.notes||'';
-  document.getElementById('cf-inc-visite').checked = !!(c.inclus && c.inclus.visite);
-  document.getElementById('cf-inc-lubrif').checked = !!(c.inclus && c.inclus.lubrif);
-  document.getElementById('cf-inc-depla').checked  = !!(c.inclus && c.inclus.depla);
-  document.getElementById('cf-inc-pieces').checked = !!(c.inclus && c.inclus.pieces);
-  document.getElementById('cf-inc-tel').checked    = !!(c.inclus && c.inclus.tel);
+  document.getElementById('contrat-form-title').textContent = c.statut === 'proposition' ? 'Modifier la proposition' : 'Modifier le contrat';
+  const set = function(id, v){ document.getElementById(id).value = (v === undefined || v === null) ? '' : v; };
+  set('cf-numero', c.numero); set('cf-client', c.client); set('cf-tel', c.tel); set('cf-email', c.email); set('cf-adresse', c.adresse);
+  set('cf-debut', c.debut); set('cf-fin', c.fin); set('cf-visites', String(c.nb_visites || 2)); set('cf-notes', c.notes);
+  set('cf-type-client', c.type_client || 'particulier'); set('cf-tva', String(c.tva || 20));
+  set('cf-site', c.site); set('cf-acces', c.acces); set('cf-syndic', c.syndic);
+  set('cf-prix-force', c.prix_force); set('cf-prix-motif', c.prix_motif); set('cf-remise', c.remise_depannage);
+  set('cf-validite', c.validite_jours || 30);
+  EQS = JSON.parse(JSON.stringify(equipementsDe(c)));
+  renderEquipements();
+  majPrixContrat();
   showPage('contrat');
 }
 
 async function sauvegarderContrat() {
-  const client  = document.getElementById('cf-client').value.trim();
-  const numero  = document.getElementById('cf-numero').value.trim();
-  if (!client)  { toast('Le nom du client est requis'); return; }
-  if (!numero)  { toast('Le numéro de contrat est requis'); return; }
+  lireEqsDepuisDom();
+  const client = document.getElementById('cf-client').value.trim();
+  const numero = document.getElementById('cf-numero').value.trim();
+  if (!client) { toast('Le nom du client est requis'); return; }
+  if (!numero) { toast('Le numéro de contrat est requis'); return; }
+  if (!EQS.length) { toast('Ajoute au moins un équipement'); return; }
 
+  // Client inconnu → proposer de le créer
+  const existe = CLIENTS_M.some(function(c){ return (c.name || c.nom || '').toLowerCase() === client.toLowerCase(); });
+  if (!existe && confirm('« ' + client + ' » n\'est pas dans ta liste clients. Le créer ?')) await creerClientRapide(client);
+
+  const p = prixFinal();
+  const e0 = EQS[0];
   const contrat = {
     id:          currentContrat ? currentContrat.id : 'CM_' + Date.now(),
-    numero,
-    client,
+    numero, client,
     tel:         document.getElementById('cf-tel').value.trim(),
     email:       document.getElementById('cf-email').value.trim(),
     adresse:     document.getElementById('cf-adresse').value.trim(),
-    type_eq:     document.getElementById('cf-type-eq').value,
-    marque:      document.getElementById('cf-marque').value.trim(),
-    modele:      document.getElementById('cf-modele').value.trim(),
-    serie:       document.getElementById('cf-serie').value.trim(),
-    annee:       document.getElementById('cf-annee').value,
-    obs_eq:      document.getElementById('cf-obs-eq').value.trim(),
+    type_client: document.getElementById('cf-type-client').value,
+    syndic:      document.getElementById('cf-syndic').value.trim(),
+    site:        document.getElementById('cf-site').value.trim(),
+    acces:       document.getElementById('cf-acces').value.trim(),
+    tva:         p.tva,
+    equipements: JSON.parse(JSON.stringify(EQS)),
+    // champs historiques (visites, liste) = 1er équipement
+    type_eq: e0.type, marque: e0.marque, modele: e0.modele, serie: e0.serie, annee: e0.annee, obs_eq: e0.obs,
     debut:       document.getElementById('cf-debut').value,
     fin:         document.getElementById('cf-fin').value,
     nb_visites:  parseInt(document.getElementById('cf-visites').value),
-    tarif:       parseFloat(document.getElementById('cf-tarif').value) || 0,
+    detail_prix: { deplacement: p.deplacement, lignes: p.lignes, totalCalcule: p.totalCalcule, tarifs: JSON.parse(JSON.stringify(TARIFS)) },
+    prix_force:  p.prixForce,
+    prix_motif:  document.getElementById('cf-prix-motif').value.trim(),
+    tarif:       p.totalHT,
+    remise_depannage: parseFloat(document.getElementById('cf-remise').value) || 0,
+    validite_jours: parseInt(document.getElementById('cf-validite').value) || 30,
     notes:       document.getElementById('cf-notes').value.trim(),
-    statut:      'actif',
-    inclus: {
-      visite: document.getElementById('cf-inc-visite').checked,
-      lubrif: document.getElementById('cf-inc-lubrif').checked,
-      depla:  document.getElementById('cf-inc-depla').checked,
-      pieces: document.getElementById('cf-inc-pieces').checked,
-      tel:    document.getElementById('cf-inc-tel').checked,
-    },
+    statut:      currentContrat ? (currentContrat.statut || 'actif') : 'proposition',
+    date_proposition: currentContrat ? (currentContrat.date_proposition || null) : new Date().toISOString().split('T')[0],
+    inclus:      { visite: true, lubrif: true },
     visites:     currentContrat ? (currentContrat.visites || []) : [],
     createdAt:   currentContrat ? currentContrat.createdAt : Date.now(),
     updatedAt:   Date.now(),
   };
-
-  // Calculer prochaine visite
   contrat.prochaine_visite = calcProchaineVisite(contrat);
 
   if (currentContrat) {
@@ -874,21 +1186,36 @@ async function sauvegarderContrat() {
   } else {
     CONTRATS.push(contrat);
   }
-
+  await uploaderPhotosEnAttente(contrat);
   await sauvegarderContrats();
   currentContrat = contrat;
-  toast('✅ Contrat sauvegardé !');
+  toast(contrat.statut === 'proposition' ? '✅ Proposition enregistrée' : '✅ Contrat sauvegardé !');
 
-  // Proposer d'envoyer par email
   if (contrat.email) {
     setTimeout(function() {
-      if (confirm('Envoyer le contrat par email à ' + contrat.email + ' ?')) {
-        envoyerContratEmail(contrat);
-      }
+      if (confirm('Envoyer la proposition (PDF) par email à ' + contrat.email + ' ?')) envoyerContratEmail(contrat);
     }, 500);
   }
-
   ouvrirDetail(contrat.id);
+}
+
+async function changerStatutContrat(statut) {
+  if (!currentContrat) return;
+  currentContrat.statut = statut;
+  if (statut === 'actif') {
+    currentContrat.date_acceptation = new Date().toISOString().split('T')[0];
+    if (confirm('Démarrer le contrat aujourd\'hui (date de signature) ?')) {
+      const d = new Date();
+      currentContrat.debut = d.toISOString().split('T')[0];
+      d.setFullYear(d.getFullYear() + 1);
+      currentContrat.fin = d.toISOString().split('T')[0];
+    }
+    currentContrat.prochaine_visite = calcProchaineVisite(currentContrat);
+  }
+  currentContrat.updatedAt = Date.now();
+  await sauvegarderContrats();
+  toast(statut === 'actif' ? '✅ Contrat activé' : 'Proposition marquée refusée');
+  ouvrirDetail(currentContrat.id);
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -919,13 +1246,16 @@ function ouvrirDetail(id) {
     + '<div style="font-size:13px;color:var(--muted);">' + c.nb_visites + ' visite(s)/an — ' + (c.tarif ? c.tarif.toFixed(2) + ' € HT/an' : 'Tarif non défini') + '</div>'
     + '</div>';
 
-  // Équipement
-  html += '<div class="card">'
-    + '<div style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;margin-bottom:6px;">🔩 Équipement</div>'
-    + '<div style="font-size:14px;font-weight:700;">' + typeLabel(c.type_eq) + '</div>'
-    + '<div style="font-size:13px;color:var(--muted);">' + esc(c.marque||'') + ' ' + esc(c.modele||'') + (c.serie ? ' · N°' + c.serie : '') + (c.annee ? ' · ' + c.annee : '') + '</div>'
-    + (c.obs_eq ? '<div style="font-size:12px;color:var(--muted);margin-top:4px;">' + esc(c.obs_eq) + '</div>' : '')
-    + '</div>';
+  // Équipements
+  html += '<div class="card"><div style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;margin-bottom:6px;">🔩 Équipements (' + equipementsDe(c).length + ')</div>';
+  equipementsDe(c).forEach(function(e) {
+    html += '<div style="padding:6px 0;border-bottom:1px solid var(--border);">'
+      + '<div style="font-size:14px;font-weight:700;">' + esc(typeLabel(e.type)) + (e.emplacement ? ' <span style="color:var(--muted);font-weight:500;">· ' + esc(e.emplacement) + '</span>' : '') + '</div>'
+      + '<div style="font-size:12px;color:var(--muted);">' + esc(e.marque||'') + ' ' + esc(e.modele||'') + (e.serie ? ' · N°' + esc(e.serie) : '') + (e.annee ? ' · ' + esc(e.annee) : '') + '</div>'
+      + ((e.photos||[]).length ? '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">' + e.photos.map(function(p){ return '<img src="' + esc(p.url||p.data) + '" style="width:54px;height:54px;object-fit:cover;border-radius:6px;">'; }).join('') + '</div>' : '')
+      + '</div>';
+  });
+  html += '</div>';
 
   // Prochaine visite + score
   if (pv) {
@@ -958,6 +1288,7 @@ function ouvrirDetail(id) {
   }
 
   document.getElementById('detail-content').innerHTML = html;
+  document.getElementById('detail-prop-actions').style.display = c.statut === 'proposition' ? 'block' : 'none';
 
   // Events historique
   document.querySelectorAll('[data-visite-idx]').forEach(function(el) {
@@ -1532,181 +1863,287 @@ function ouvrirRapport(visiteIdx) {
 // ═══════════════════════════════════════════════════════════
 //  PDF CONTRAT
 // ═══════════════════════════════════════════════════════════
+// Texte compatible police Helvetica de jsPDF (supprime emojis / symboles hors Latin-1)
+function pdfTxt(s) {
+  return String(s || '').replace(/[’‘]/g, "'").replace(/[“”«»]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...').replace(/ᵉ/g, 'e').replace(/ʳ/g, 'r')
+    .replace(/[^\x00-\xFF€]/g, '').replace(/[ 	]{2,}/g, ' ').trim();
+}
+
+async function imgEnDataUrl(p) {
+  if (p.data) return p.data;
+  if (!p.url) return null;
+  try {
+    const b = await fetch(p.url).then(function(r){ if (!r.ok) throw 0; return r.blob(); });
+    return await new Promise(function(res){ const fr = new FileReader(); fr.onload = function(){ res(fr.result); }; fr.readAsDataURL(b); });
+  } catch(e) { return null; }
+}
+
+function articlesContrat(c) {
+  const eqs = equipementsDe(c);
+  const nbV = c.nb_visites || 2;
+  const tc = c.type_client || 'particulier';
+  const garageCollectif = eqs.some(function(e){ return e.type === 'porte_garage' && e.usage === 'habitation_collective'; });
+  const A = [];
+  A.push(['Article 1 - Objet', "Le présent contrat a pour objet l'entretien préventif périodique des équipements motorisés désignés au tableau ci-dessus, installés sur le site du CLIENT, afin d'en maintenir le bon fonctionnement et la sécurité des usagers."]);
+  A.push(['Article 2 - Équipements couverts', "Seuls les équipements listés au présent contrat sont couverts. Tout équipement supplémentaire fera l'objet d'un avenant."]);
+  A.push(['Article 3 - Visites préventives', 'Le PRESTATAIRE effectue ' + nbV + " visite(s) d'entretien par an, réparties sur l'année, du lundi au vendredi de 8h30 à 18h. Les dates sont convenues à l'avance avec le CLIENT. Tous les équipements du site sont contrôlés lors d'un même passage."]);
+  A.push(['Article 4 - Opérations réalisées', "À chaque visite : contrôles listés en annexe pour chaque type d'équipement, nettoyage, lubrification, réglages, essais des dispositifs de sécurité, puis mise à jour du livret d'entretien et remise d'un rapport de visite."]);
+  A.push(['Article 5 - Prestations non comprises', "Ne sont pas compris et font l'objet d'un devis préalable : les dépannages hors visite, le déplacement correspondant, la main-d'oeuvre hors visite, les pièces détachées, les modifications, mises en conformité et les dégâts dus au vandalisme, à un choc, à une mauvaise utilisation ou aux intempéries."
+    + (garageCollectif ? " Pour les portes de garage de bâtiments d'habitation, le remplacement des pièces constituant les systèmes de sécurité relève de l'entretien réglementaire (arrêté du 12 novembre 1990) : il est réalisé sur devis accepté par le CLIENT." : '')]);
+  A.push(['Article 6 - Dépannages', "Le CLIENT sous contrat bénéficie d'une priorité d'intervention en cas de panne, aux heures ouvrées." + (c.remise_depannage ? ' Une remise de ' + c.remise_depannage + " % est appliquée sur la main-d'oeuvre des dépannages." : '')]);
+  A.push(['Article 7 - Prix et révision', 'Le prix annuel est fixé à ' + Number(c.tarif || 0).toFixed(2) + ' EUR HT, soit ' + (Number(c.tarif || 0) * (1 + (c.tva || 20) / 100)).toFixed(2) + ' EUR TTC (TVA ' + (c.tva || 20) + " %). Il peut être révisé à chaque échéance selon l'évolution de l'indice BT01, le CLIENT en étant informé au moins 2 mois avant l'échéance."
+    + ((c.tva || 20) == 10 ? " Le taux réduit de 10 % est appliqué sur attestation du CLIENT certifiant que les locaux sont à usage d'habitation et achevés depuis plus de 2 ans." : '')]);
+  A.push(['Article 8 - Facturation et paiement', "Le prix est facturé annuellement à la date de prise d'effet, payable à 30 jours. Tout retard entraîne des pénalités au taux légal et, pour les professionnels, l'indemnité forfaitaire de 40 EUR pour frais de recouvrement."]);
+  A.push(['Article 9 - Durée', "Le contrat prend effet à la date de signature pour une durée d'un an. Il est reconduit tacitement par périodes d'un an, sauf résiliation par lettre recommandée avec accusé de réception au moins 1 mois avant l'échéance."]);
+  A.push(['Article 10 - Obligations du CLIENT', "Le CLIENT garantit l'accès aux équipements lors des visites, signale sans délai toute anomalie et met l'installation hors service en cas de dysfonctionnement présentant un risque pour les usagers. Il s'interdit toute intervention par un tiers non qualifié."]);
+  A.push(['Article 11 - Obligations du PRESTATAIRE', "Le PRESTATAIRE exécute les visites selon les règles de l'art, signale par écrit les anomalies constatées et préconise les travaux nécessaires à la sécurité des usagers."]);
+  A.push(['Article 12 - Responsabilité et assurance', "Le PRESTATAIRE est titulaire d'une assurance responsabilité civile professionnelle. Il ne saurait être tenu responsable des conséquences d'un défaut signalé et non traité par le CLIENT."]);
+  A.push(['Article 13 - Suspension et résiliation', "En cas de non-paiement après mise en demeure restée sans effet pendant 15 jours, le PRESTATAIRE peut suspendre ses prestations. Les cas de force majeure suspendent les obligations des parties pendant leur durée."]);
+  let a14 = "Tout litige sera porté devant les juridictions compétentes, après recherche d'une solution amiable.";
+  if (tc === 'particulier') a14 += " Le CLIENT consommateur dispose d'un délai de rétractation de 14 jours à compter de la signature (formulaire en annexe) et peut recourir gratuitement au médiateur de la consommation.";
+  if (tc === 'particulier' || tc === 'copro') a14 += " Conformément à l'article L.215-1 du Code de la consommation, le PRESTATAIRE informe le CLIENT par écrit, au plus tôt 3 mois et au plus tard 1 mois avant le terme, de sa faculté de ne pas reconduire le contrat. À défaut, le CLIENT peut résilier le contrat gratuitement à tout moment à compter de la date de reconduction.";
+  A.push(['Article 14 - Litiges et dispositions légales', a14]);
+  return A;
+}
+
+async function construireContratPDF(c) {
+  if (!c) c = currentContrat;
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const W = 210, M = 14, DARK = [30,30,30], ORANGE = [245,166,35], GREY = [110,110,110];
+  const eqs = equipementsDe(c);
+  const tva = c.tva || 20;
+  const estProp = c.statut === 'proposition';
+  let y;
+  function entete() {
+    doc.setFillColor(...ORANGE); doc.rect(0, 0, W, 18, 'F');
+    doc.setFontSize(13); doc.setFont('helvetica','bold'); doc.setTextColor(0,0,0);
+    doc.text('HARMONIE ÉLECTRICITÉ', M, 12);
+    doc.setFontSize(8); doc.setFont('helvetica','normal');
+    doc.text('225 Chemin des Bochets - 73170 Yenne  ·  06 31 13 47 01  ·  contact@harmonie-electricite.com', W-M, 12, {align:'right'});
+    y = 26;
+  }
+  function saut(h) { if (y + h > 280) { doc.addPage(); entete(); } }
+  function titre(t) { saut(12); doc.setFontSize(10); doc.setFont('helvetica','bold'); doc.setTextColor(...DARK); doc.text(pdfTxt(t), M, y); y += 6; }
+
+  entete();
+  doc.setFontSize(17); doc.setFont('helvetica','bold'); doc.setTextColor(...DARK);
+  doc.text(estProp ? "PROPOSITION DE CONTRAT D'ENTRETIEN" : "CONTRAT D'ENTRETIEN", M, y); y += 7;
+  doc.setFontSize(9); doc.setFont('helvetica','normal'); doc.setTextColor(...GREY);
+  let sous = 'N° ' + c.numero + '  ·  ' + eqs.length + ' équipement(s)';
+  if (estProp) {
+    const dp = c.date_proposition ? new Date(c.date_proposition) : new Date();
+    const dv = new Date(dp); dv.setDate(dv.getDate() + (c.validite_jours || 30));
+    sous += '  ·  Établie le ' + dp.toLocaleDateString('fr-FR') + ', valable jusqu\'au ' + dv.toLocaleDateString('fr-FR');
+  }
+  doc.text(pdfTxt(sous), M, y); y += 8;
+
+  // Encadrés client / site
+  const bw = (W - 2*M - 6) / 2, bh = 38;
+  [[M, 'CLIENT', [c.client, c.adresse, c.tel ? 'Tél : ' + c.tel : '', c.email, c.syndic ? 'Représenté par : ' + c.syndic : '']],
+   [M + bw + 6, 'SITE', [c.site || c.client, c.adresse, c.acces ? 'Accès : ' + c.acces : '', 'Visites : ' + (c.nb_visites || 2) + ' par an', 'Effet : ' + (estProp ? 'à la signature' : formatDate(c.debut))]]
+  ].forEach(function(b) {
+    doc.setFillColor(248,248,248); doc.setDrawColor(220,220,220); doc.rect(b[0], y, bw, bh, 'FD');
+    doc.setFontSize(7); doc.setFont('helvetica','bold'); doc.setTextColor(...ORANGE); doc.text(b[1], b[0]+3, y+6);
+    let yy = y + 12;
+    b[2].filter(Boolean).forEach(function(l, i) {
+      doc.setFontSize(i === 0 ? 10 : 8); doc.setFont('helvetica', i === 0 ? 'bold' : 'normal'); doc.setTextColor(...(i === 0 ? DARK : GREY));
+      doc.text(doc.splitTextToSize(pdfTxt(l), bw - 6)[0], b[0]+3, yy); yy += i === 0 ? 6 : 5;
+    });
+  });
+  y += bh + 8;
+
+  // Tableau équipements + prix
+  titre('ÉQUIPEMENTS COUVERTS ET PRIX ANNUEL');
+  const lignesPrix = (c.detail_prix && c.detail_prix.lignes) || [];
+  doc.setFillColor(...ORANGE); doc.rect(M, y-4, W-2*M, 7, 'F');
+  doc.setFontSize(8); doc.setFont('helvetica','bold'); doc.setTextColor(0,0,0);
+  doc.text('Équipement', M+2, y+1); doc.text('Marque / modèle', M+82, y+1); doc.text('HT / an', W-M-2, y+1, {align:'right'});
+  y += 8;
+  eqs.forEach(function(e, i) {
+    saut(10);
+    const lp = lignesPrix.find(function(l){ return l.idx === i; });
+    doc.setFont('helvetica','bold'); doc.setTextColor(...DARK); doc.setFontSize(8.5);
+    doc.text(doc.splitTextToSize(pdfTxt(typeLabel(e.type) + (e.emplacement ? ' - ' + e.emplacement : '')), 76)[0], M+2, y);
+    doc.setFont('helvetica','normal'); doc.setTextColor(...GREY);
+    doc.text(doc.splitTextToSize(pdfTxt([e.marque, e.modele, e.serie ? 'N° ' + e.serie : ''].filter(Boolean).join(' ') || '-'), 70)[0], M+82, y);
+    doc.setTextColor(...DARK);
+    if (lp && c.prix_force == null) doc.text(lp.prix.toFixed(2) + ' €', W-M-2, y, {align:'right'});
+    if (e.accessoires && e.accessoires.length) { y += 4; doc.setFontSize(7); doc.setTextColor(...GREY); doc.text(doc.splitTextToSize(pdfTxt('Accessoires : ' + e.accessoires.join(', ')), W-2*M-30)[0], M+4, y); }
+    y += 3; doc.setDrawColor(230,230,230); doc.line(M, y, W-M, y); y += 5;
+  });
+  doc.setFontSize(8.5);
+  if (c.prix_force == null && c.detail_prix) {
+    doc.setTextColor(...GREY); doc.text('Forfait déplacement (visites groupées)', M+2, y); doc.text(Number(c.detail_prix.deplacement || 0).toFixed(2) + ' €', W-M-2, y, {align:'right'}); y += 6;
+  }
+  const ht = Number(c.tarif || 0);
+  [['Total HT / an', ht], ['TVA ' + tva + ' %', ht * tva / 100], ['Total TTC / an', ht * (1 + tva / 100)]].forEach(function(r, i) {
+    doc.setFont('helvetica', i === 1 ? 'normal' : 'bold'); doc.setTextColor(...(i === 2 ? ORANGE : DARK));
+    doc.text(r[0], W-M-60, y); doc.text(r[1].toFixed(2) + ' €', W-M-2, y, {align:'right'}); y += 5;
+  });
+  if (eqs.length > 1) { doc.setFontSize(7); doc.setFont('helvetica','italic'); doc.setTextColor(...GREY); doc.text('Tarif dégressif : tous les équipements sont contrôlés lors du même déplacement.', M+2, y); y += 4; }
+  y += 6;
+
+  // Articles
+  titre('CONDITIONS DU CONTRAT');
+  articlesContrat(c).forEach(function(a) {
+    const lines = doc.splitTextToSize(pdfTxt(a[1]), W-2*M);
+    saut(6 + lines.length * 3.6);
+    doc.setFontSize(8.5); doc.setFont('helvetica','bold'); doc.setTextColor(...ORANGE); doc.text(pdfTxt(a[0]), M, y); y += 4.5;
+    doc.setFontSize(7.8); doc.setFont('helvetica','normal'); doc.setTextColor(...DARK); doc.text(lines, M, y); y += lines.length * 3.6 + 3;
+  });
+  if (c.notes) {
+    const nl = doc.splitTextToSize(pdfTxt('Conditions particulières : ' + c.notes), W-2*M);
+    saut(nl.length * 3.6 + 4); doc.setFont('helvetica','italic'); doc.text(nl, M, y); y += nl.length * 3.6 + 4;
+  }
+
+  // Signatures
+  saut(42); y += 4;
+  doc.setFontSize(8); doc.setFont('helvetica','normal'); doc.setTextColor(...GREY);
+  doc.text('Fait à ____________________, le ____ / ____ / ________', M, y); y += 8;
+  doc.text('Le CLIENT (nom, qualité, cachet)', M, y); doc.text('Le PRESTATAIRE - Harmonie Électricité', W-M-75, y); y += 4;
+  doc.text('Mention « Bon pour accord »', M, y); doc.text('Mathieu LARUICCI', W-M-75, y);
+  doc.setDrawColor(200,200,200); doc.rect(M, y+3, 80, 24); doc.rect(W-M-75, y+3, 75, 24); y += 32;
+
+  // Annexe 1 : contrôles par type
+  doc.addPage(); entete();
+  titre('ANNEXE 1 - POINTS CONTRÔLÉS À CHAQUE VISITE');
+  const types = eqs.map(function(e){ return e.type; }).filter(function(t, i, a){ return a.indexOf(t) === i; });
+  types.forEach(function(t) {
+    saut(10); doc.setFontSize(9); doc.setFont('helvetica','bold'); doc.setTextColor(...DARK); doc.text(pdfTxt(typeLabel(t)), M, y); y += 5;
+    (CHECKLISTS[t] || CHECKLISTS['autre'] || []).forEach(function(section) {
+      saut(8); doc.setFontSize(8); doc.setFont('helvetica','bold'); doc.setTextColor(...ORANGE); doc.text(pdfTxt(section.section), M+2, y); y += 4;
+      section.items.forEach(function(item) {
+        saut(4); doc.setFontSize(7.5); doc.setFont('helvetica','normal'); doc.setTextColor(...GREY); doc.text('-  ' + pdfTxt(item), M+5, y); y += 3.8;
+      });
+      y += 1.5;
+    });
+    y += 3;
+  });
+
+  // Annexe 2 : photos
+  const photos = [];
+  eqs.forEach(function(e){ (e.photos || []).forEach(function(p){ photos.push({ p: p, leg: typeLabel(e.type) + (e.emplacement ? ' - ' + e.emplacement : '') }); }); });
+  if (photos.length) {
+    doc.addPage(); entete(); titre("ANNEXE 2 - PHOTOS DE L'INSTALLATION");
+    const cw = (W - 2*M - 6) / 2, ch = 62;
+    let col = 0;
+    for (const ph of photos) {
+      const data = await imgEnDataUrl(ph.p);
+      if (!data) continue;
+      if (col === 0) saut(ch + 10);
+      const x = M + col * (cw + 6);
+      try {
+        const props = doc.getImageProperties(data);
+        const k = Math.min(cw / props.width, ch / props.height);
+        const iw = props.width * k, ih = props.height * k;
+        doc.addImage(data, 'JPEG', x + (cw - iw) / 2, y + (ch - ih) / 2, iw, ih);
+      } catch(e) {}
+      doc.setFontSize(7); doc.setTextColor(...GREY); doc.text(doc.splitTextToSize(pdfTxt(ph.leg), cw)[0], x, y + ch + 4);
+      col++;
+      if (col === 2) { col = 0; y += ch + 9; }
+    }
+  }
+
+  // Annexe rétractation (particulier)
+  if ((c.type_client || 'particulier') === 'particulier') {
+    doc.addPage(); entete(); titre('ANNEXE - FORMULAIRE DE RÉTRACTATION');
+    const t = "Veuillez compléter et renvoyer le présent formulaire uniquement si vous souhaitez vous rétracter du contrat, dans un délai de 14 jours à compter de sa signature, à : Harmonie Électricité, 225 Chemin des Bochets, 73170 Yenne - contact@harmonie-electricite.com.\n\nJe vous notifie par la présente ma rétractation du contrat d'entretien n° " + c.numero + ".\n\nCommandé le : ____________________\nNom du client : ____________________\nAdresse : __________________________________________\n\nSignature : \n\nDate : ____________________";
+    doc.setFontSize(9); doc.setFont('helvetica','normal'); doc.setTextColor(...DARK);
+    doc.text(doc.splitTextToSize(pdfTxt(t).replace(/\\n/g, '\n'), W-2*M), M, y);
+  }
+
+  // Pied de page
+  const pages = doc.internal.getNumberOfPages();
+  for (let i = 1; i <= pages; i++) {
+    doc.setPage(i); doc.setFontSize(7); doc.setTextColor(...GREY);
+    doc.text('Harmonie Électricité · 225 Chemin des Bochets, 73170 Yenne · contact@harmonie-electricite.com · Page ' + i + '/' + pages, W/2, 292, {align:'center'});
+  }
+  return doc;
+}
+
+function nomFichierContrat(c) {
+  return (c.statut === 'proposition' ? 'Proposition_' : 'Contrat_') + c.numero + '_' + (c.client || '').replace(/[^\w\-]+/g, '_') + '.pdf';
+}
+
 async function exporterContratPDF(c) {
   if (!c) c = currentContrat;
   if (!c) return;
-  const { jsPDF } = window.jspdf;
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-  const W = 210, M = 14, DARK = [30,30,30], ORANGE = [245,166,35], GREY = [120,120,120];
-
-  // En-tête
-  doc.setFillColor(...ORANGE);
-  doc.rect(0, 0, W, 18, 'F');
-  doc.setFontSize(13); doc.setFont('helvetica','bold'); doc.setTextColor(0,0,0);
-  doc.text('HARMONIE ÉLECTRICITÉ', M, 12);
-  doc.setFontSize(8); doc.setFont('helvetica','normal');
-  doc.text('225 Chemin des Bochets — 73170 Yenne  ·  06 31 13 47 01  ·  contact@harmonie-electricite.com', W-M, 12, {align:'right'});
-
-  let y = 26;
-  doc.setFontSize(18); doc.setFont('helvetica','bold'); doc.setTextColor(...DARK);
-  doc.text('CONTRAT DE MAINTENANCE', M, y); y += 8;
-  doc.setFontSize(10); doc.setFont('helvetica','normal'); doc.setTextColor(...GREY);
-  doc.text('N° ' + c.numero + '  ·  ' + typeLabel(c.type_eq), M, y); y += 10;
-
-  // Encadrés client / contrat
-  const bw = (W - 2*M - 6) / 2;
-
-  // Client
-  doc.setFillColor(248,248,248); doc.rect(M, y, bw, 36, 'F');
-  doc.setDrawColor(220,220,220); doc.rect(M, y, bw, 36, 'S');
-  doc.setFontSize(7); doc.setFont('helvetica','bold'); doc.setTextColor(...ORANGE);
-  doc.text('CLIENT', M+3, y+6);
-  doc.setFontSize(10); doc.setFont('helvetica','bold'); doc.setTextColor(...DARK);
-  doc.text((c.client||'').slice(0,35), M+3, y+13);
-  doc.setFontSize(8); doc.setFont('helvetica','normal'); doc.setTextColor(...GREY);
-  if (c.adresse) doc.text(c.adresse.slice(0,40), M+3, y+19);
-  if (c.tel)     doc.text('Tél : ' + c.tel, M+3, y+25);
-  if (c.email)   doc.text(c.email.slice(0,40), M+3, y+31);
-
-  // Contrat
-  const bx2 = M + bw + 6;
-  doc.setFillColor(248,248,248); doc.rect(bx2, y, bw, 36, 'F');
-  doc.setDrawColor(220,220,220); doc.rect(bx2, y, bw, 36, 'S');
-  doc.setFontSize(7); doc.setFont('helvetica','bold'); doc.setTextColor(...ORANGE);
-  doc.text('DÉTAILS DU CONTRAT', bx2+3, y+6);
-  doc.setFontSize(8); doc.setFont('helvetica','normal'); doc.setTextColor(...DARK);
-  doc.text('Du : ' + formatDate(c.debut) + '  au : ' + formatDate(c.fin), bx2+3, y+13);
-  doc.text('Visites : ' + c.nb_visites + ' visite(s) par an', bx2+3, y+19);
-  doc.text('Tarif annuel HT : ' + (c.tarif||0).toFixed(2) + ' €', bx2+3, y+25);
-  doc.text('TVA 20% : ' + ((c.tarif||0)*0.20).toFixed(2) + ' €  ·  TTC : ' + ((c.tarif||0)*1.20).toFixed(2) + ' €', bx2+3, y+31);
-  y += 42;
-
-  // Équipement
-  doc.setFillColor(245,166,35,15);
-  doc.setDrawColor(...ORANGE);
-  doc.setLineWidth(0.5);
-  doc.rect(M, y, W-2*M, 22, 'FD');
-  doc.setLineWidth(0.2);
-  doc.setFontSize(8); doc.setFont('helvetica','bold'); doc.setTextColor(...ORANGE);
-  doc.text('ÉQUIPEMENT CONCERNÉ', M+3, y+6);
-  doc.setFont('helvetica','normal'); doc.setTextColor(...DARK);
-  doc.text(typeLabel(c.type_eq) + '  ·  ' + (c.marque||'') + ' ' + (c.modele||'') + (c.serie?' · N° '+c.serie:'') + (c.annee?' · Posé en '+c.annee:''), M+3, y+13);
-  if (c.obs_eq) doc.text(c.obs_eq.slice(0,80), M+3, y+19);
-  y += 28;
-
-  // Prestations incluses
-  doc.setFontSize(9); doc.setFont('helvetica','bold'); doc.setTextColor(...DARK);
-  doc.text('PRESTATIONS INCLUSES', M, y); y += 6;
-  const prestations = [
-    c.inclus?.visite  && '✓ Visite de maintenance préventive (' + c.nb_visites + '/an)',
-    c.inclus?.lubrif  && '✓ Lubrification, réglages et nettoyage',
-    c.inclus?.depla   && '✓ Déplacements inclus',
-    c.inclus?.pieces  && '✓ Pièces de rechange incluses',
-    c.inclus?.tel     && '✓ Assistance téléphonique',
-  ].filter(Boolean);
-  prestations.forEach(function(p) {
-    doc.setFontSize(8); doc.setFont('helvetica','normal'); doc.setTextColor(...GREY);
-    doc.text(p, M+3, y); y += 5;
-  });
-  y += 4;
-
-  // Checklist des points contrôlés
-  doc.setFontSize(9); doc.setFont('helvetica','bold'); doc.setTextColor(...DARK);
-  doc.text('POINTS DE CONTRÔLE (checklist incluse)', M, y); y += 6;
-  const sections = CHECKLISTS[c.type_eq] || CHECKLISTS['autre'];
-  sections.forEach(function(section) {
-    if (y > 260) { doc.addPage(); y = 20; }
-    doc.setFontSize(8); doc.setFont('helvetica','bold'); doc.setTextColor(...ORANGE);
-    doc.text(section.section, M+3, y); y += 4;
-    section.items.forEach(function(item) {
-      doc.setFontSize(7.5); doc.setFont('helvetica','normal'); doc.setTextColor(...GREY);
-      doc.text('□  ' + item, M+5, y); y += 4;
-    });
-    y += 2;
-  });
-
-  // Signatures
-  if (y > 230) { doc.addPage(); y = 20; }
-  y += 6;
-  doc.setDrawColor(200,200,200);
-  doc.line(M, y+20, M+75, y+20);
-  doc.line(W-M-75, y+20, W-M, y+20);
-  doc.setFontSize(8); doc.setFont('helvetica','normal'); doc.setTextColor(...GREY);
-  doc.text('Signature du client', M, y+25);
-  doc.text(c.client||'', M, y+30);
-  doc.text('Signature Harmonie Électricité', W-M-75, y+25);
-  doc.text('Mathieu LARUICCI', W-M-75, y+30);
-
-  // Pied
-  const pages = doc.internal.getNumberOfPages();
-  for (let i=1;i<=pages;i++) {
-    doc.setPage(i);
-    doc.setFontSize(7); doc.setTextColor(...GREY);
-    doc.text('Harmonie Électricité · 225 Chemin des Bochets, 73170 Yenne · SIRET : XXX XXX XXX XXXXX · Page '+i+'/'+pages, W/2, 292, {align:'center'});
-  }
-
-  const fname = 'Contrat_' + c.numero + '_' + (c.client||'').replace(/\s+/g,'_') + '.pdf';
-  doc.save(fname);
-  toast('📄 Contrat PDF généré !');
+  toast('📄 Génération du PDF…');
+  const doc = await construireContratPDF(c);
+  doc.save(nomFichierContrat(c));
+  toast('📄 PDF généré !');
 }
 
 // ═══════════════════════════════════════════════════════════
-//  ENVOI EMAIL CONTRAT
+//  ENVOI EMAIL CONTRAT (Gmail via Worker, PDF en pièce jointe)
 // ═══════════════════════════════════════════════════════════
 const SEND_EMAIL_URL = 'https://send-email-harmonie.harmonie-electricite.workers.dev';
+
+async function getGoogleRefreshTokenM() {
+  const local = localStorage.getItem('gcal_refresh_token');
+  if (local) return local;
+  try {
+    const r = await fetch(SUPA_URL + '/rest/v1/notes?id=eq.he_gcal_refresh&select=payload', { headers: { 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + SUPA_KEY } });
+    if (r.ok) {
+      const rows = await r.json();
+      if (rows && rows[0] && rows[0].payload && rows[0].payload.refresh_token) {
+        localStorage.setItem('gcal_refresh_token', rows[0].payload.refresh_token);
+        return rows[0].payload.refresh_token;
+      }
+    }
+  } catch(e) {}
+  return null;
+}
 
 async function envoyerContratEmail(c) {
   if (!c) c = currentContrat;
   if (!c || !c.email) { toast('Aucun email renseigné pour ce client'); return; }
-
-  toast('📧 Envoi en cours…');
-
-  const inclus = [];
-  if (c.inclus?.visite)  inclus.push('Visite de maintenance préventive (' + c.nb_visites + '/an)');
-  if (c.inclus?.lubrif)  inclus.push('Lubrification, réglages et nettoyage');
-  if (c.inclus?.depla)   inclus.push('Déplacements inclus');
-  if (c.inclus?.pieces)  inclus.push('Pièces de rechange incluses');
-  if (c.inclus?.tel)     inclus.push('Assistance téléphonique');
-
-  const appUrl = 'https://laruiccim-droid.github.io/harmonie-electricite/maintenance.html';
-
-  const html = `
-<div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#fff;color:#222;">
-  <div style="background:#f5a623;padding:16px 20px;border-radius:10px 10px 0 0;text-align:center;">
-    <div style="font-size:20px;font-weight:900;color:#000;">⚡ Harmonie Électricité</div>
-    <div style="font-size:12px;color:#333;margin-top:4px;">225 Chemin des Bochets · 73170 Yenne · 06 31 13 47 01</div>
-  </div>
-  <div style="background:#fafafa;padding:20px;border:1px solid #eee;border-top:none;border-radius:0 0 10px 10px;">
-    <p>Bonjour,</p>
-    <p>Veuillez trouver ci-dessous les détails de votre contrat de maintenance.</p>
-    <div style="background:#fff;border:2px solid #f5a623;border-radius:10px;padding:16px;margin:16px 0;">
-      <div style="font-weight:700;font-size:16px;margin-bottom:6px;">Contrat N° ${c.numero}</div>
-      <div style="font-size:13px;color:#666;">Équipement : ${typeLabel(c.type_eq)} — ${c.marque||''} ${c.modele||''}</div>
-      <div style="font-size:13px;color:#666;">Période : du ${formatDate(c.debut)} au ${formatDate(c.fin)}</div>
-      <div style="font-size:13px;color:#666;">Visites : ${c.nb_visites} visite(s) par an</div>
-      <div style="font-size:15px;font-weight:800;color:#f5a623;margin-top:8px;">Tarif : ${(c.tarif||0).toFixed(2)} € HT / an (${((c.tarif||0)*1.20).toFixed(2)} € TTC)</div>
-    </div>
-    <div style="margin:12px 0;">
-      <div style="font-weight:700;margin-bottom:6px;">Prestations incluses :</div>
-      ${inclus.map(function(p){ return '<div style="font-size:13px;padding:3px 0;">✓ ' + p + '</div>'; }).join('')}
-    </div>
-    ${c.notes ? '<div style="background:#fff8e6;border-left:3px solid #f5a623;padding:10px;margin:12px 0;font-size:13px;">' + c.notes + '</div>' : ''}
-    <p style="font-size:12px;color:#999;margin-top:16px;">Pour toute question : contact@harmonie-electricite.com · 06 31 13 47 01</p>
-  </div>
-</div>`;
-
+  const refreshToken = await getGoogleRefreshTokenM();
+  if (!refreshToken) { toast('⚠️ Compte Google non connecté — télécharge le PDF et envoie-le manuellement'); return; }
+  toast('📧 Préparation du PDF…');
+  const doc = await construireContratPDF(c);
+  const pdfBase64 = doc.output('datauristring').split(',')[1];
+  const eqs = equipementsDe(c);
+  const estProp = c.statut === 'proposition';
+  const bodyText = [
+    'Bonjour,',
+    '',
+    estProp
+      ? 'Suite à notre passage, veuillez trouver ci-joint notre proposition de contrat d\'entretien n° ' + c.numero + ' pour ' + (c.site || 'votre site') + '.'
+      : 'Veuillez trouver ci-joint votre contrat d\'entretien n° ' + c.numero + '.',
+    '',
+    'Équipements couverts :',
+    eqs.map(function(e){ return ' - ' + typeLabel(e.type) + (e.emplacement ? ' (' + e.emplacement + ')' : ''); }).join('\n'),
+    '',
+    (c.nb_visites || 2) + ' visites d\'entretien par an — ' + Number(c.tarif || 0).toFixed(2) + ' € HT / an (' + (Number(c.tarif || 0) * (1 + (c.tva || 20) / 100)).toFixed(2) + ' € TTC).',
+    '',
+    estProp ? 'Pour l\'accepter, il suffit de nous retourner le document daté et signé avec la mention « Bon pour accord ».' : '',
+    '',
+    'Cordialement,',
+    'Mathieu LARUICCI',
+    'Harmonie Électricité — 06 31 13 47 01',
+    'contact@harmonie-electricite.com'
+  ].join('\n');
   try {
-    const r = await fetch(SEND_EMAIL_URL + '/send', {
+    const r = await fetch(SEND_EMAIL_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        to:      c.email,
-        subject: 'Contrat de maintenance N° ' + c.numero + ' — Harmonie Électricité',
-        html
+        refresh_token: refreshToken,
+        to: c.email,
+        subject: (estProp ? 'Proposition de contrat d\'entretien' : 'Contrat d\'entretien') + ' N° ' + c.numero + ' — Harmonie Électricité',
+        bodyText: bodyText,
+        pdfBase64: pdfBase64,
+        pdfFilename: nomFichierContrat(c)
       })
     });
-    if (r.ok) { toast('✅ Contrat envoyé à ' + c.email); }
-    else      { toast('❌ Erreur envoi email'); }
+    const data = await r.json().catch(function(){ return {}; });
+    if (data.success) {
+      toast('✅ Envoyé avec PDF à ' + c.email);
+      c.date_envoi = new Date().toISOString().split('T')[0];
+      await sauvegarderContrats();
+    } else toast('❌ Erreur envoi email');
   } catch(e) { toast('❌ Erreur réseau'); }
 }
 
@@ -1978,7 +2415,7 @@ function filtrerClientsM(q) {
   const filtered = CLIENTS_M.filter(function(c){
     return ((c.name||c.nom||'')).toLowerCase().includes(q.toLowerCase());
   }).slice(0, 10);
-  if (!filtered.length) { dd.style.display = 'none'; return; }
+  const nouveau = '<div style="padding:8px 10px;cursor:pointer;font-size:13px;color:var(--accent);font-weight:700;" data-new="1">＋ Nouveau client « ' + esc(q) + ' »</div>';
   dd.innerHTML = filtered.map(function(c){
     const name = c.name || c.nom || '';
     const addr = c.address || c.adresse || '';
@@ -1986,7 +2423,13 @@ function filtrerClientsM(q) {
       + '<div style="font-weight:600;">' + esc(name) + '</div>'
       + (addr ? '<div style="font-size:11px;color:var(--muted);">' + esc(addr) + '</div>' : '')
       + '</div>';
-  }).join('');
+  }).join('') + nouveau;
+  const nv = dd.querySelector('[data-new]');
+  if (nv) nv.onclick = function() {
+    dd.style.display = 'none';
+    toast('Complète téléphone, e-mail, adresse — le client sera créé en enregistrant');
+    document.getElementById('cf-tel').focus();
+  };
   dd.querySelectorAll('div[data-name]').forEach(function(el) {
     el.onclick = function() {
       document.getElementById('cf-client').value  = el.dataset.name;
@@ -2050,6 +2493,7 @@ function typeLabel(t) {
     portail_coulissant: 'Portail motorisé coulissant',
     portail_battant: 'Portail motorisé battant',
     porte_garage: 'Porte de garage motorisée',
+    porte_pietonne: 'Porte automatique piétonne',
     barriere: 'Barrière levante',
     interphone: 'Interphone / Visiophone',
     alarme: 'Alarme intrusion',
