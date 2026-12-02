@@ -36,34 +36,62 @@ async function getAccessToken(refreshToken, clientId, clientSecret) {
   return data.access_token;
 }
 
-function buildEmailRaw({ to, subject, bodyText, pdfBase64, pdfFilename }) {
-  const boundary = 'boundary_' + Math.random().toString(36).slice(2);
+function buildEmailRaw({ to, subject, bodyText, bodyHtml, pdfBase64, pdfFilename, attachments }) {
+  const outerBoundary = 'outer_' + Math.random().toString(36).slice(2);
+  const altBoundary  = 'alt_'   + Math.random().toString(36).slice(2);
+
   const lines = [
     'MIME-Version: 1.0',
     'To: ' + to,
     'Subject: =?UTF-8?B?' + btoa(unescape(encodeURIComponent(subject))) + '?=',
-    'Content-Type: multipart/mixed; boundary="' + boundary + '"',
+    'Content-Type: multipart/mixed; boundary="' + outerBoundary + '"',
     '',
-    '--' + boundary,
-    'Content-Type: text/plain; charset=UTF-8',
-    'Content-Transfer-Encoding: base64',
-    '',
-    btoa(unescape(encodeURIComponent(bodyText))),
   ];
 
-  if (pdfBase64 && pdfFilename) {
-    const safeName = pdfFilename.replace(/[^a-zA-Z0-9._-]/g, '_');
+  if (bodyHtml) {
     lines.push(
-      '--' + boundary,
+      '--' + outerBoundary,
+      'Content-Type: multipart/alternative; boundary="' + altBoundary + '"',
+      '',
+      '--' + altBoundary,
+      'Content-Type: text/plain; charset=UTF-8',
+      'Content-Transfer-Encoding: base64',
+      '',
+      btoa(unescape(encodeURIComponent(bodyText || ''))),
+      '--' + altBoundary,
+      'Content-Type: text/html; charset=UTF-8',
+      'Content-Transfer-Encoding: base64',
+      '',
+      btoa(unescape(encodeURIComponent(bodyHtml))),
+      '--' + altBoundary + '--',
+    );
+  } else {
+    lines.push(
+      '--' + outerBoundary,
+      'Content-Type: text/plain; charset=UTF-8',
+      'Content-Transfer-Encoding: base64',
+      '',
+      btoa(unescape(encodeURIComponent(bodyText || ''))),
+    );
+  }
+
+  // Pièces jointes : tableau attachments OU rétrocompat pdfBase64/pdfFilename
+  const allAttachments = Array.isArray(attachments) ? attachments : [];
+  if (pdfBase64 && pdfFilename) allAttachments.push({ base64: pdfBase64, filename: pdfFilename });
+  for (const att of allAttachments) {
+    if (!att.base64 || !att.filename) continue;
+    const safeName = att.filename.replace(/[^a-zA-Z0-9._-]/g, '_');
+    lines.push(
+      '--' + outerBoundary,
       'Content-Type: application/pdf; name="' + safeName + '"',
       'Content-Transfer-Encoding: base64',
       'Content-Disposition: attachment; filename="' + safeName + '"',
       '',
-      pdfBase64,
+      att.base64,
     );
   }
 
-  lines.push('--' + boundary + '--');
+  lines.push('--' + outerBoundary + '--');
   const raw = lines.join('\r\n');
   return btoa(unescape(encodeURIComponent(raw)))
     .replace(/\+/g, '-')
@@ -186,10 +214,10 @@ export default {
     // ── Route par défaut : envoi email avec PDF ──────────────
     try {
       const body = await request.json();
-      const { refresh_token, to, subject, bodyText, pdfBase64, pdfFilename } = body;
+      const { refresh_token, to, subject, bodyText, bodyHtml, pdfBase64, pdfFilename, attachments } = body;
       if (!refresh_token || !to) return json({ error: 'Paramètres manquants' }, 400);
       const accessToken = await getAccessToken(refresh_token, env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET);
-      const raw = buildEmailRaw({ to, subject: subject || 'Document Harmonie Électricité', bodyText: bodyText || '', pdfBase64, pdfFilename });
+      const raw = buildEmailRaw({ to, subject: subject || 'Document Harmonie Électricité', bodyText: bodyText || '', bodyHtml, pdfBase64, pdfFilename, attachments });
       const result = await sendGmail(accessToken, raw);
       return json({ success: true, messageId: result.id });
     } catch (e) {

@@ -236,6 +236,15 @@ textarea{resize:vertical;min-height:70px;}
       <input type="hidden" id="cf-zone">
       <label>Accès / contact sur place</label>
       <input id="cf-acces" type="text" placeholder="Code portail, gardien, téléphone…">
+      <label style="margin-top:10px;">Photo de la copropriété</label>
+      <div id="cf-photo-preview" style="display:none;position:relative;margin-bottom:6px;">
+        <img id="cf-photo-img" style="width:100%;max-height:160px;object-fit:cover;border-radius:8px;">
+        <button type="button" onclick="supprimerPhotoCouverture()" style="position:absolute;top:6px;right:6px;background:rgba(0,0,0,.6);border:none;border-radius:50%;width:26px;height:26px;color:#fff;cursor:pointer;font-size:14px;">✕</button>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button type="button" onclick="document.getElementById('cf-photo-input').click()" style="flex:1;padding:9px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);cursor:pointer;font-size:13px;">📷 Ajouter une photo</button>
+      </div>
+      <input type="file" id="cf-photo-input" accept="image/*" capture="environment" style="display:none" onchange="onPhotoCouverture(this)">
     </div>
 
     <!-- Équipements (multi) -->
@@ -1602,6 +1611,7 @@ function ouvrirNouveauContrat() {
   EQS = [nouvelEq('portail_motorise')];
   renderEquipements();
   majPrixContrat();
+  _afficherPhotoCouverture(null);
   showPage('contrat');
 }
 
@@ -1630,6 +1640,7 @@ function editerContrat() {
   EQS = JSON.parse(JSON.stringify(equipementsDe(c)));
   renderEquipements();
   majPrixContrat();
+  _afficherPhotoCouverture(c.photo_couverture || null);
   showPage('contrat');
 }
 
@@ -1676,6 +1687,7 @@ async function sauvegarderContrat() {
     remise_type: document.getElementById('cf-remise-type').value,
     validite_jours: parseInt(document.getElementById('cf-validite').value) || 30,
     notes:       document.getElementById('cf-notes').value.trim(),
+    photo_couverture: (function(){ const img = document.getElementById('cf-photo-img'); return (img && img.src && img.src.startsWith('data:')) ? img.src : (currentContrat ? currentContrat.photo_couverture || null : null); })(),
     statut:      currentContrat ? (currentContrat.statut || 'actif') : 'proposition',
     date_proposition: currentContrat ? (currentContrat.date_proposition || null) : new Date().toISOString().split('T')[0],
     inclus:      { visite: true, lubrif: true },
@@ -1721,6 +1733,38 @@ async function changerStatutContrat(statut) {
   await sauvegarderContrats();
   toast(statut === 'actif' ? '✅ Contrat activé' : 'Proposition marquée refusée');
   ouvrirDetail(currentContrat.id);
+}
+
+// ── Photo de couverture ──
+function _afficherPhotoCouverture(src) {
+  const preview = document.getElementById('cf-photo-preview');
+  const img = document.getElementById('cf-photo-img');
+  if (src) { img.src = src; preview.style.display = 'block'; }
+  else { img.src = ''; preview.style.display = 'none'; }
+}
+function onPhotoCouverture(input) {
+  if (!input.files || !input.files[0]) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    // Redimensionner à 1200px max pour alléger le stockage
+    const im = new Image();
+    im.onload = function() {
+      const maxW = 1200;
+      const scale = im.width > maxW ? maxW / im.width : 1;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(im.width * scale);
+      canvas.height = Math.round(im.height * scale);
+      canvas.getContext('2d').drawImage(im, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+      _afficherPhotoCouverture(dataUrl);
+    };
+    im.src = e.target.result;
+  };
+  reader.readAsDataURL(input.files[0]);
+  input.value = '';
+}
+function supprimerPhotoCouverture() {
+  _afficherPhotoCouverture(null);
 }
 
 async function supprimerContrat() {
@@ -3032,47 +3076,64 @@ async function genererDossierSyndic() {
     doc.setFillColor(...ORANGE);
     doc.rect(0, 0, W, 2, 'F');
 
-    // Logo + wordmark centrés
-    try { doc.addImage(LOGO_B64 || docContrat.internal.__logo || '', 'PNG', W/2 - 20, 30, 40, 40); } catch(e) {}
+    // Logo + wordmark en haut à gauche
+    try { doc.addImage(PICTO_B64 || '', 'PNG', M, 8, 20, 20); } catch(e) {}
     doc.setTextColor(...WHITE);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(28);
-    doc.text('Harmonie Electrique', W/2, 85, { align:'center' });
-    doc.setFontSize(13);
-    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(14);
+    doc.text('HARMONIE', M + 24, 16);
     doc.setTextColor(...ORANGE);
-    doc.text('Specialiste de l\'automatisme & de la securite', W/2, 95, { align:'center' });
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    doc.text('ELECTRICITE', M + 24, 23);
+
+    // Photo de la copropriété (zone centrale)
+    const estProp = c.statut === 'proposition';
+    if (c.photo_couverture) {
+      try {
+        const fmt = c.photo_couverture.includes('data:image/png') ? 'PNG' : 'JPEG';
+        const b64data = c.photo_couverture.split(',')[1] || c.photo_couverture;
+        doc.addImage(b64data, fmt, 0, 38, W, 100);
+        // Fondu bas sur la photo
+        for (var fi = 0; fi < 30; fi++) {
+          doc.setFillColor(15, 15, 15);
+          doc.setGState(doc.GState({ opacity: fi / 30 }));
+          doc.rect(0, 108 + fi, W, 2, 'F');
+        }
+        doc.setGState(doc.GState({ opacity: 1 }));
+      } catch(e) {}
+    }
 
     // Ligne séparatrice
     doc.setDrawColor(...ORANGE);
     doc.setLineWidth(0.5);
-    doc.line(M + 20, 105, W - M - 20, 105);
+    doc.line(M + 20, 148, W - M - 20, 148);
 
     // Titre du dossier
     doc.setTextColor(...WHITE);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(18);
-    const estProp = c.statut === 'proposition';
-    doc.text(estProp ? 'PROPOSITION DE CONTRAT' : 'CONTRAT D\'ENTRETIEN', W/2, 125, { align:'center' });
-    doc.setFontSize(14);
+    doc.text(estProp ? 'PROPOSITION DE CONTRAT' : 'CONTRAT D\'ENTRETIEN', W/2, 162, { align:'center' });
+    doc.setFontSize(13);
     doc.setFont('helvetica', 'normal');
-    doc.text('N\xB0 ' + pdfTxt(c.numero || ''), W/2, 135, { align:'center' });
+    doc.setTextColor(...ORANGE);
+    doc.text('d\'entretien  —  N\xB0 ' + pdfTxt(c.numero || ''), W/2, 171, { align:'center' });
 
     // Infos client
     doc.setFontSize(16);
     doc.setFont('helvetica', 'bold');
-    doc.setTextColor(...ORANGE);
-    doc.text(pdfTxt(c.client || 'Client'), W/2, 160, { align:'center' });
+    doc.setTextColor(...WHITE);
+    doc.text(pdfTxt(c.client || 'Client'), W/2, 190, { align:'center' });
     doc.setFontSize(11);
     doc.setFont('helvetica', 'normal');
-    doc.setTextColor(...WHITE);
-    if (c.site) doc.text(pdfTxt(c.site), W/2, 170, { align:'center' });
-    if (c.adresse) doc.text(pdfTxt(c.adresse), W/2, 177, { align:'center' });
+    doc.setTextColor(...GREY);
+    if (c.site) doc.text(pdfTxt(c.site), W/2, 199, { align:'center' });
+    if (c.adresse) doc.text(pdfTxt(c.adresse), W/2, 206, { align:'center' });
 
     // Date
     doc.setFontSize(10);
     doc.setTextColor(...GREY);
-    doc.text('Etabli le ' + new Date().toLocaleDateString('fr-FR'), W/2, 195, { align:'center' });
+    doc.text('Établi le ' + new Date().toLocaleDateString('fr-FR'), W/2, 215, { align:'center' });
 
     // Zone basse (orange) : coordonnées entreprise
     doc.setTextColor(...DARK);
@@ -3227,6 +3288,116 @@ async function genererDossierSyndic() {
   if (pubEspace) await publierEspaceSyndic(c, doc.output('datauristring'));
 }
 
+// Génère le dossier complet (couverture + présentation + contrat + fin) et retourne le base64
+async function _genererDossierBase64(c) {
+  if (!window.jspdf) throw new Error('jsPDF non chargé');
+  const { jsPDF } = window.jspdf;
+  const W = 210, H = 297, M = 14;
+  const ORANGE = [185, 148, 62], DARK = [15, 15, 15], GREY = [100, 100, 100], WHITE = [255, 255, 255];
+  const docContrat = await construireContratPDF(c);
+  const PICTO_B64 = docContrat.__PICTO_B64 || '';
+  function pdfTxt(s) { return (s||'').replace(/[^\x20-\x7E\xA0-\xFF]/g,'?'); }
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const estProp = c.statut === 'proposition';
+
+  // ── COUVERTURE ──
+  doc.setFillColor(...DARK); doc.rect(0, 0, W, H, 'F');
+  doc.setFillColor(...ORANGE); doc.rect(0, H - 55, W, 55, 'F');
+  doc.setFillColor(...ORANGE); doc.rect(0, 0, W, 2, 'F');
+  // Logo en-tête
+  try { doc.addImage(PICTO_B64, 'PNG', M, 8, 20, 20); } catch(e) {}
+  doc.setTextColor(...WHITE); doc.setFont('helvetica','bold'); doc.setFontSize(14);
+  doc.text('HARMONIE', M + 24, 16);
+  doc.setTextColor(...ORANGE); doc.setFontSize(10); doc.setFont('helvetica','normal');
+  doc.text('ELECTRICITE', M + 24, 23);
+  // Photo
+  if (c.photo_couverture) {
+    try {
+      const fmt = c.photo_couverture.includes('data:image/png') ? 'PNG' : 'JPEG';
+      doc.addImage(c.photo_couverture.split(',')[1] || c.photo_couverture, fmt, 0, 38, W, 100);
+    } catch(e) {}
+  }
+  // Séparateur
+  doc.setDrawColor(...ORANGE); doc.setLineWidth(0.5); doc.line(M + 20, 148, W - M - 20, 148);
+  // Titre
+  doc.setTextColor(...WHITE); doc.setFont('helvetica','bold'); doc.setFontSize(18);
+  doc.text(estProp ? 'PROPOSITION DE CONTRAT' : 'CONTRAT D\'ENTRETIEN', W/2, 162, {align:'center'});
+  doc.setFontSize(13); doc.setFont('helvetica','normal'); doc.setTextColor(...ORANGE);
+  doc.text('d\'entretien  —  N\xB0 ' + pdfTxt(c.numero||''), W/2, 171, {align:'center'});
+  // Client
+  doc.setFontSize(16); doc.setFont('helvetica','bold'); doc.setTextColor(...WHITE);
+  doc.text(pdfTxt(c.client||'Client'), W/2, 190, {align:'center'});
+  doc.setFontSize(11); doc.setFont('helvetica','normal'); doc.setTextColor(...GREY);
+  if (c.site) doc.text(pdfTxt(c.site), W/2, 199, {align:'center'});
+  if (c.adresse) doc.text(pdfTxt(c.adresse), W/2, 206, {align:'center'});
+  doc.setFontSize(10); doc.setTextColor(...GREY);
+  doc.text('Établi le ' + new Date().toLocaleDateString('fr-FR'), W/2, 215, {align:'center'});
+  // Zone basse
+  doc.setTextColor(...DARK); doc.setFont('helvetica','bold'); doc.setFontSize(12);
+  doc.text('Harmonie Electrique', W/2, H - 42, {align:'center'});
+  doc.setFont('helvetica','normal'); doc.setFontSize(10);
+  doc.text('Yenne (73170) — Savoie', W/2, H - 34, {align:'center'});
+  doc.text('06 31 13 47 01 — contact@harmonie-electricite.com', W/2, H - 27, {align:'center'});
+  doc.text('www.harmonie-electricite.com', W/2, H - 20, {align:'center'});
+
+  // ── PRÉSENTATION ──
+  doc.addPage();
+  doc.setFillColor(...DARK); doc.rect(0, 0, W, H, 'F');
+  doc.setFillColor(...ORANGE); doc.rect(0, 0, W, 2, 'F');
+  doc.setTextColor(...ORANGE); doc.setFont('helvetica','bold'); doc.setFontSize(16);
+  doc.text('Qui sommes-nous ?', M, 22);
+  doc.setDrawColor(...ORANGE); doc.setLineWidth(0.3); doc.line(M, 26, W - M, 26);
+  function bloc(titre, lignes, startY) {
+    doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(...ORANGE);
+    doc.text(pdfTxt(titre), M, startY);
+    doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...WHITE);
+    var y2 = startY + 7;
+    (Array.isArray(lignes) ? lignes : [lignes]).forEach(function(l){ doc.text(pdfTxt(l), M+4, y2); y2 += 6; });
+    return y2 + 4;
+  }
+  var yp = 36;
+  yp = bloc('Harmonie Electrique — votre partenaire en electricite & automatisme', [
+    'Entreprise artisanale fondee en 2018, basee a Yenne (73170 — Savoie),',
+    'specialisee dans l\'installation et la maintenance des automatismes,',
+    'portails, interphones, eclairage et tableaux electriques.',
+  ], yp);
+  yp = bloc('Notre expertise', [
+    '• Portails coulissants & battants motorises',
+    '• Interphonie et controle d\'acces',
+    '• Eclairage, detection de presence & securite',
+    '• Tableaux electriques & electricite generale',
+    '• Contrats d\'entretien multiequipements',
+  ], yp);
+  yp = bloc('Nos engagements', [
+    '• Intervention rapide (sous 48h en contrat prioritaire)',
+    '• Techniciens formes et certifies constructeurs',
+    '• Devis detaille avant toute intervention hors contrat',
+    '• Transparence tarifaire : prix nets, sans surprise',
+  ], yp);
+  yp = bloc('Zone d\'intervention', ['Ain, Savoie, Haute-Savoie, Isere (rayon ~60 km autour de Yenne).'], yp);
+  doc.setFontSize(9); doc.setTextColor(...GREY);
+  doc.text('Harmonie Electrique — 06 31 13 47 01 — contact@harmonie-electricite.com', W/2, H-15, {align:'center'});
+
+  // ── PAGES CONTRAT ──
+  await _injecterPagesContrat(doc, c);
+
+  // ── DERNIÈRE PAGE ──
+  doc.addPage();
+  doc.setFillColor(...DARK); doc.rect(0, 0, W, H, 'F');
+  doc.setFillColor(...ORANGE); doc.rect(0, 0, W, 2, 'F');
+  doc.setTextColor(...ORANGE); doc.setFont('helvetica','bold'); doc.setFontSize(14);
+  doc.text('Contactez-nous', W/2, 30, {align:'center'});
+  doc.setDrawColor(...ORANGE); doc.setLineWidth(0.3); doc.line(M+30, 34, W-M-30, 34);
+  doc.setFont('helvetica','normal'); doc.setFontSize(11); doc.setTextColor(...WHITE);
+  var items = [['Telephone','06 31 13 47 01'],['Email','contact@harmonie-electricite.com'],['Site web','www.harmonie-electricite.com'],['Adresse','Yenne — 73170 Savoie'],['SIRET','89865467200014']];
+  var yc = 48;
+  items.forEach(function(it){ doc.setFont('helvetica','bold'); doc.setTextColor(...ORANGE); doc.text(it[0]+' :', M+10, yc); doc.setFont('helvetica','normal'); doc.setTextColor(...WHITE); doc.text(it[1], M+55, yc); yc += 10; });
+  doc.setFontSize(9); doc.setTextColor(...GREY); doc.setFont('helvetica','italic');
+  ['Harmonie Electrique — Entrepreneur individuel — SIRET 89865467200014','Code APE 4321A — Siege social : Yenne, 73170 Savoie — France'].forEach(function(m){ doc.text(m, W/2, H-34, {align:'center'}); });
+
+  return doc.output('datauristring').split(',')[1];
+}
+
 async function _injecterPagesContrat(doc, c) {
   // Reconstruire les pages du contrat directement dans le doc existant
   // On utilise construireContratPDF mais en injectant ses pages dans doc
@@ -3345,9 +3516,26 @@ async function envoyerContratEmail(c) {
   if (!c || !c.email) { toast('Aucun email renseigné pour ce client'); return; }
   const refreshToken = await getGoogleRefreshTokenM();
   if (!refreshToken) { toast('⚠️ Compte Google non connecté — télécharge le PDF et envoie-le manuellement'); return; }
-  toast('📧 Préparation du PDF…');
-  const doc = await construireContratPDF(c);
-  const pdfBase64 = doc.output('datauristring').split(',')[1];
+  toast('📧 Préparation des PDF…');
+  // S'assurer que jsPDF est chargé
+  if (!window.jspdf) {
+    await new Promise(function(resolve, reject) {
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+      s.onload = resolve; s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
+  // 1. Proposition seule
+  const docProp = await construireContratPDF(c);
+  const propositionBase64 = docProp.output('datauristring').split(',')[1];
+  // 2. Dossier complet (couverture + présentation + contrat + fin)
+  let dossierBase64 = null;
+  try {
+    dossierBase64 = await _genererDossierBase64(c);
+  } catch(e) {
+    console.warn('[Email] Dossier complet échoué, envoi proposition seule:', e);
+  }
   const eqs = equipementsDe(c);
   const estProp = c.statut === 'proposition';
   // Générer le token de signature si absent (pour propositions)
@@ -3436,8 +3624,12 @@ async function envoyerContratEmail(c) {
         subject: (estProp ? 'Proposition de contrat d\'entretien' : 'Contrat d\'entretien') + ' N° ' + c.numero + ' — Harmonie Électricité',
         bodyText: bodyText,
         bodyHtml: bodyHtml || undefined,
-        pdfBase64: pdfBase64,
-        pdfFilename: nomFichierContrat(c)
+        attachments: (function() {
+          const atts = [];
+          if (dossierBase64) atts.push({ base64: dossierBase64, filename: 'Dossier_' + (c.client||'').replace(/[^a-zA-Z0-9]/g,'_') + '_' + (c.numero||'') + '.pdf' });
+          atts.push({ base64: propositionBase64, filename: nomFichierContrat(c) });
+          return atts;
+        })()
       })
     });
     const data = await r.json().catch(function(){ return {}; });
