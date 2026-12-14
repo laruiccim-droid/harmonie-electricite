@@ -2298,9 +2298,10 @@ async function portailPlanningSync(force) {
   if (!gcalToken || !navigator.onLine) return;
   var cle = ''; try { cle = localStorage.getItem('he.cle-app') || ''; } catch(e) {}
   if (!cle) {
-    // Pas de code configuré — synchro espace syndic désactivée silencieusement
-    // (le code peut être saisi dans les paramètres de l'app)
-    return;
+    var refus = 0; try { refus = parseInt(localStorage.getItem('he.cle-app-refus') || '0', 10); } catch(e) {}
+    if (!force && Date.now() - refus < 7 * 86400000) return;
+    cle = (prompt('🔑 Code d\'accès espace syndic\n\nSaisissez le code pour synchroniser le planning avec l\'espace syndic.\nLaissez vide pour ignorer (rappel dans 7 jours).') || '').trim();
+    if (!cle) { try { localStorage.setItem('he.cle-app-refus', String(Date.now())); } catch(e) {} return; }
   }
   _portailPlanningDernier = Date.now();
   try {
