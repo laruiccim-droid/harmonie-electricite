@@ -2,7 +2,7 @@
 //  SERVICE WORKER — Harmonie Électricité v5
 //  Offline-first complet
 // ============================================================
-const CACHE_NAME = 'harmonie-v110';
+const CACHE_NAME = 'harmonie-v111';
 const BASE = self.registration.scope;
 
 const PRECACHE = [

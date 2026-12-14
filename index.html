@@ -2261,7 +2261,8 @@ window._gcalTokenFetchedAt = parseInt(localStorage.getItem('gcal_token_fetched_a
 
 // ── Récupération du refresh token depuis Supabase si absent du localStorage ──
 // (utile sur mobile/PWA après nettoyage de cache ou nouvel appareil)
-(async function _bootstrapGcalRefresh() {
+// La promesse est exposée pour que loadAgenda() puisse l'attendre
+window._gcalBootstrapPromise = (async function _bootstrapGcalRefresh() {
   if (gcalRefresh) return; // déjà en localStorage, rien à faire
   try {
     const r = await fetch(SUPA_URL + '/rest/v1/notes?id=eq.he_gcal_refresh&select=payload', {
@@ -2274,13 +2275,7 @@ window._gcalTokenFetchedAt = parseInt(localStorage.getItem('gcal_token_fetched_a
       gcalRefresh = token;
       localStorage.setItem('gcal_refresh_token', token);
       // Rafraîchir l'access token immédiatement
-      const ok = await gcalRefreshToken();
-      if (ok) {
-        // Recharger l'agenda si on est sur cet onglet
-        if (document.getElementById('tab-agenda') && document.getElementById('tab-agenda').classList.contains('active')) {
-          loadAgenda();
-        }
-      }
+      await gcalRefreshToken();
     }
   } catch(e) {}
 })();
@@ -2535,6 +2530,12 @@ async function loadAgenda(opts) {
   }
 
   if (!gcalToken) {
+    // Attendre que le bootstrap Supabase soit terminé avant de décider
+    if (window._gcalBootstrapPromise) {
+      el.innerHTML = '<div class="empty-state" style="opacity:0.6;">⏳ Connexion…</div>';
+      await window._gcalBootstrapPromise;
+      window._gcalBootstrapPromise = null;
+    }
     if (gcalRefresh) {
       if (navigator.onLine) {
         // En ligne : rafraîchir le token
