@@ -2293,6 +2293,33 @@ function _agendaCacheWrite(tMin, events) {
 // Le portail ne garde que ceux d'un cabinet reconnu (e-mail du gestionnaire, nom du syndic…).
 // Il faut le code d'accès de l'app (le même que dans l'app d'émargement), demandé une seule fois.
 var _portailPlanningDernier = 0;
+
+function _demanderCleApp(callback) {
+  // Modal HTML natif — compatible PWA (prompt() bloqué dans les apps installées)
+  var existing = document.getElementById('modal-cle-app');
+  if (existing) return; // déjà ouvert
+  var overlay = document.createElement('div');
+  overlay.id = 'modal-cle-app';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:9999;display:flex;align-items:flex-end;justify-content:center;';
+  overlay.innerHTML = '<div style="background:var(--surface,#1a1a1a);border-radius:20px 20px 0 0;padding:24px 20px 36px;width:100%;max-width:480px;">'
+    + '<div style="font-size:16px;font-weight:700;margin-bottom:6px;">🔑 Code d\'accès espace syndic</div>'
+    + '<div style="font-size:13px;color:var(--muted,#888);margin-bottom:16px;">Nécessaire pour synchroniser le planning avec l\'espace syndic.</div>'
+    + '<input id="cle-app-input" type="password" placeholder="Code d\'accès" style="width:100%;padding:12px;border-radius:10px;border:1px solid var(--border,#333);background:var(--surface2,#222);color:inherit;font-size:15px;box-sizing:border-box;margin-bottom:12px;">'
+    + '<div style="display:flex;gap:10px;">'
+    + '<button onclick="document.getElementById(\'modal-cle-app\').remove();localStorage.setItem(\'he.cle-app-refus\',String(Date.now()));" style="flex:1;padding:12px;border-radius:10px;border:none;background:var(--surface2,#333);color:inherit;font-size:14px;cursor:pointer;">Plus tard</button>'
+    + '<button id="cle-app-valider" style="flex:2;padding:12px;border-radius:10px;border:none;background:var(--accent,#C9A86A);color:#000;font-size:14px;font-weight:700;cursor:pointer;">Valider</button>'
+    + '</div></div>';
+  document.body.appendChild(overlay);
+  var input = document.getElementById('cle-app-input');
+  setTimeout(function(){ input && input.focus(); }, 100);
+  document.getElementById('cle-app-valider').onclick = function() {
+    var val = (input.value || '').trim();
+    overlay.remove();
+    callback(val);
+  };
+  input.onkeydown = function(e){ if(e.key==='Enter'){ document.getElementById('cle-app-valider').click(); } };
+}
+
 async function portailPlanningSync(force) {
   if (!force && Date.now() - _portailPlanningDernier < 10 * 60 * 1000) return;
   if (!gcalToken || !navigator.onLine) return;
@@ -2300,9 +2327,18 @@ async function portailPlanningSync(force) {
   if (!cle) {
     var refus = 0; try { refus = parseInt(localStorage.getItem('he.cle-app-refus') || '0', 10); } catch(e) {}
     if (!force && Date.now() - refus < 7 * 86400000) return;
-    cle = (prompt('🔑 Code d\'accès espace syndic\n\nSaisissez le code pour synchroniser le planning avec l\'espace syndic.\nLaissez vide pour ignorer (rappel dans 7 jours).') || '').trim();
-    if (!cle) { try { localStorage.setItem('he.cle-app-refus', String(Date.now())); } catch(e) {} return; }
+    // Demander le code via modal HTML (prompt() non supporté en PWA)
+    _demanderCleApp(async function(val) {
+      if (!val) return;
+      await _portailPlanningSyncWithCle(val);
+    });
+    return; // la suite est dans le callback
   }
+  await _portailPlanningSyncWithCle(cle);
+}
+
+async function _portailPlanningSyncWithCle(cle) {
+  if (!cle) return;
   _portailPlanningDernier = Date.now();
   try {
     var debut = new Date(); debut.setDate(debut.getDate() - 7); debut.setHours(0, 0, 0, 0);
@@ -2320,9 +2356,10 @@ async function portailPlanningSync(force) {
     var txt = rep.ok ? '' : await rep.text();
     if (txt.indexOf('CODE_APP') >= 0) {
       try { localStorage.removeItem('he.cle-app'); } catch(e) {}
-      showToast('Code d\'accès incorrect : planning non envoyé à l\'espace syndic');
+      showToast('⚠️ Code d\'accès incorrect — planning non envoyé à l\'espace syndic');
     } else {
       try { localStorage.setItem('he.cle-app', cle); } catch(e) {}
+      showToast('✅ Planning synchronisé avec l\'espace syndic');
     }
   } catch(e) {}
 }
