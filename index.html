@@ -2470,8 +2470,9 @@ async function gcalFetch(path, options = {}) {
   return r;
 }
 
-async function loadAgenda() {
+async function loadAgenda(opts) {
   const now = Date.now();
+  const isRefresh = opts && opts.refresh; // re-synchro silencieuse : ne pas rescroller
   // Débounce : ignorer si un chargement est en cours depuis moins de 3 secondes
   if (window._agendaLoading && (now - (window._agendaLoadStart||0)) < 3000) return;
   window._agendaLoading = true;
@@ -2610,7 +2611,7 @@ async function loadAgenda() {
         }
         // Re-rendre si le contenu a réellement changé (fingerprint complet)
         if (_agendaFingerprint(freshEvents) !== cachedFP) {
-          loadAgenda();
+          loadAgenda({refresh:true});
         }
       }).catch(function() {
         var dot = document.getElementById('agenda-sync-dot');
@@ -2655,7 +2656,7 @@ async function loadAgenda() {
             HE.putMany('agenda', freshEvents).catch(function(){});
             HE.meta('agenda_synced', Date.now()).catch(function(){});
           }
-          if (_agendaFingerprint(freshEvents) !== cachedFP) { loadAgenda(); }
+          if (_agendaFingerprint(freshEvents) !== cachedFP) { loadAgenda({refresh:true}); }
         }).catch(function() {
           var dot = document.getElementById('agenda-sync-dot');
           if (dot) dot.remove();
@@ -2728,6 +2729,8 @@ async function loadAgenda() {
           window._bonExistantLoaded = true;
           // Persister pour usage hors-ligne
           try { localStorage.setItem('he_bons_cache', JSON.stringify(window._bonExistant)); } catch(e) {}
+          // Re-render silencieux pour afficher les couleurs sans rescroller
+          loadAgenda({refresh:true});
         }).catch(function() {});
     }
   }
@@ -2813,10 +2816,20 @@ async function loadAgenda() {
     }
   });
 
+  // Préserver la position de scroll lors des re-synchros silencieuses
+  var scrollBefore = isRefresh ? window.scrollY : 0;
+
   el.innerHTML = html;
 
-  // Auto-scroll to today
-  setTimeout(() => scrollToDay(todayStr), 100);
+  if (isRefresh) {
+    // Restaurer la position de scroll après re-render (évite le saut vers le haut)
+    requestAnimationFrame(function() {
+      window.scrollTo(0, scrollBefore);
+    });
+  } else {
+    // Premier affichage : scroller vers aujourd'hui
+    setTimeout(() => scrollToDay(todayStr), 100);
+  }
   clearTimeout(window._agendaLockTimer);
   window._agendaLoading = false;
 }
